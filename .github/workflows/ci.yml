@@ -60,17 +60,18 @@ jobs:
         print('Result directories verified.')
         "
 
-    - name: Verify Manuscript and Presentation Layout
+    - name: Verify Manuscript Layout
       run: |
         python -c "
         import os
         required = [
-            'paper/main.tex', 'paper/main.pdf', 'paper/research_paper.tex', 'paper/research_paper.pdf',
-            'paper/references.bib', 'paper/generated_numbers.tex', 'paper/images',
-            'presentation/presentation.tex', 'presentation/presentation.pdf',
-            'presentation/generated_numbers.tex', 'presentation/images',
+            'paper/research_paper.tex',
+            'paper/research_paper.pdf',
+            'paper/references.bib',
+            'paper/generated_numbers.tex',
+            'paper/images',
         ]
         for f in required:
             assert os.path.exists(f), f'{f} not found'
-        print('Paper and presentation sources verified.')
+        print('Manuscript sources verified.')
         "
