@@ -1,0 +1,29 @@
+{
+  "timestamp_utc": "2026-12-10T13:25:53.311000+00:00",
+  "backend_name": "ibm_marrakesh",
+  "processor_family": "Heron r2",
+  "num_qubits": 156,
+  "operational": true,
+  "pending_jobs": 2,
+  "two_qubit_gate_name": "cz",
+  "median_2q_error": 0.002476182139766303,
+  "median_readout_error": 0.01702880859375,
+  "median_t1_us": 176.23781268141946,
+  "median_t2_us": 99.1963207844529,
+  "usage_summary": {
+    "instance_id": "<REDACTED>",
+    "plan_id": "<REDACTED>",
+    "usage_consumed_seconds": 308,
+    "usage_consumed_ru": 5.02179,
+    "usage_period": {
+      "start_time": "2026-11-12T13:25:50.440Z",
+      "end_time": "2026-12-10T13:25:50.440Z"
+    },
+    "usage_limit_seconds": 600,
+    "usage_limit_ru": 10,
+    "usage_limit_reached": false,
+    "usage_remaining_seconds": 292,
+    "usage_remaining_ru": 4.97821
+  },
+  "remaining_seconds": 292.0
+}

@@ -1,0 +1,659 @@
+{
+  "qft_clip_audit": [
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 10000,
+      "Feature_Map": "plain",
+      "Arm_C_Clipped_RMSE": 0.3085166891789398,
+      "Arm_C_Unclipped_RMSE": 0.33869859086758136,
+      "Arm_C_Clip_Pos1_Frac": 0.13333333333333333,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.31978258402990456,
+      "Arm_D_Unclipped_RMSE": 0.3377347324239462,
+      "Arm_D_Clip_Hit_Frac": 0.16666666666666666,
+      "Arm_F_Clipped_RMSE": 0.3246197502649601,
+      "Arm_F_Unclipped_RMSE": 0.33037807984107376
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 10000,
+      "Feature_Map": "zne_cnot",
+      "Arm_C_Clipped_RMSE": 0.3085166891789398,
+      "Arm_C_Unclipped_RMSE": 0.33869859086758136,
+      "Arm_C_Clip_Pos1_Frac": 0.13333333333333333,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.31978258402990456,
+      "Arm_D_Unclipped_RMSE": 0.3377347324239462,
+      "Arm_D_Clip_Hit_Frac": 0.16666666666666666,
+      "Arm_F_Clipped_RMSE": 0.3246197502649601,
+      "Arm_F_Unclipped_RMSE": 0.33037807984107376
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 10000,
+      "Feature_Map": "geometric",
+      "Arm_C_Clipped_RMSE": 0.3085166891789398,
+      "Arm_C_Unclipped_RMSE": 0.33869859086758136,
+      "Arm_C_Clip_Pos1_Frac": 0.13333333333333333,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.31978258402990456,
+      "Arm_D_Unclipped_RMSE": 0.3377347324239462,
+      "Arm_D_Clip_Hit_Frac": 0.16666666666666666,
+      "Arm_F_Clipped_RMSE": 0.3246197502649601,
+      "Arm_F_Unclipped_RMSE": 0.33037807984107376
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 10000,
+      "Feature_Map": "insertion_1d",
+      "Arm_C_Clipped_RMSE": 0.3085166891789398,
+      "Arm_C_Unclipped_RMSE": 0.33869859086758136,
+      "Arm_C_Clip_Pos1_Frac": 0.13333333333333333,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.31978258402990456,
+      "Arm_D_Unclipped_RMSE": 0.3377347324239462,
+      "Arm_D_Clip_Hit_Frac": 0.16666666666666666,
+      "Arm_F_Clipped_RMSE": 0.3246197502649601,
+      "Arm_F_Unclipped_RMSE": 0.33037807984107376
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 10000,
+      "Feature_Map": "insertion_standalone",
+      "Arm_C_Clipped_RMSE": 0.3085166891789398,
+      "Arm_C_Unclipped_RMSE": 0.33869859086758136,
+      "Arm_C_Clip_Pos1_Frac": 0.13333333333333333,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.31978258402990456,
+      "Arm_D_Unclipped_RMSE": 0.3377347324239462,
+      "Arm_D_Clip_Hit_Frac": 0.16666666666666666,
+      "Arm_F_Clipped_RMSE": 0.3246197502649601,
+      "Arm_F_Unclipped_RMSE": 0.33037807984107376
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 20000,
+      "Feature_Map": "plain",
+      "Arm_C_Clipped_RMSE": 0.1800682152382803,
+      "Arm_C_Unclipped_RMSE": 0.1800843000294383,
+      "Arm_C_Clip_Pos1_Frac": 0.03333333333333333,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.1709503972055249,
+      "Arm_D_Unclipped_RMSE": 0.17096733981295914,
+      "Arm_D_Clip_Hit_Frac": 0.03333333333333333,
+      "Arm_F_Clipped_RMSE": 0.17681960598672214,
+      "Arm_F_Unclipped_RMSE": 0.17681960598672214
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 20000,
+      "Feature_Map": "zne_cnot",
+      "Arm_C_Clipped_RMSE": 0.5069408807115496,
+      "Arm_C_Unclipped_RMSE": 0.5378077634500293,
+      "Arm_C_Clip_Pos1_Frac": 0.1,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.4990686229088162,
+      "Arm_D_Unclipped_RMSE": 0.5254551683386366,
+      "Arm_D_Clip_Hit_Frac": 0.1,
+      "Arm_F_Clipped_RMSE": 0.5108682221528535,
+      "Arm_F_Unclipped_RMSE": 0.5366695361107308
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 20000,
+      "Feature_Map": "geometric",
+      "Arm_C_Clipped_RMSE": 0.567018049793281,
+      "Arm_C_Unclipped_RMSE": 0.6509536949206066,
+      "Arm_C_Clip_Pos1_Frac": 0.03333333333333333,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.4885893046383424,
+      "Arm_D_Unclipped_RMSE": 0.4885952328717218,
+      "Arm_D_Clip_Hit_Frac": 0.03333333333333333,
+      "Arm_F_Clipped_RMSE": 0.4946177959998696,
+      "Arm_F_Unclipped_RMSE": 0.4946177959998696
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 20000,
+      "Feature_Map": "insertion_1d",
+      "Arm_C_Clipped_RMSE": 0.4801822794028069,
+      "Arm_C_Unclipped_RMSE": 0.5090789923968884,
+      "Arm_C_Clip_Pos1_Frac": 0.2,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.4685182305389469,
+      "Arm_D_Unclipped_RMSE": 0.4696966412514387,
+      "Arm_D_Clip_Hit_Frac": 0.16666666666666666,
+      "Arm_F_Clipped_RMSE": 0.47006503413449224,
+      "Arm_F_Unclipped_RMSE": 0.47038661450234726
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 20000,
+      "Feature_Map": "insertion_standalone",
+      "Arm_C_Clipped_RMSE": 0.48254546169382345,
+      "Arm_C_Unclipped_RMSE": 0.4933786149862834,
+      "Arm_C_Clip_Pos1_Frac": 0.23333333333333334,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.483453623260389,
+      "Arm_D_Unclipped_RMSE": 0.48776440044043234,
+      "Arm_D_Clip_Hit_Frac": 0.13333333333333333,
+      "Arm_F_Clipped_RMSE": 0.4864126249893165,
+      "Arm_F_Unclipped_RMSE": 0.49067368534811945
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 30000,
+      "Feature_Map": "plain",
+      "Arm_C_Clipped_RMSE": 0.14916818013480174,
+      "Arm_C_Unclipped_RMSE": 0.14916818013480174,
+      "Arm_C_Clip_Pos1_Frac": 0.0,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.14643359428549152,
+      "Arm_D_Unclipped_RMSE": 0.14643359428549152,
+      "Arm_D_Clip_Hit_Frac": 0.0,
+      "Arm_F_Clipped_RMSE": 0.15200308656292247,
+      "Arm_F_Unclipped_RMSE": 0.15200308656292247
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 30000,
+      "Feature_Map": "zne_cnot",
+      "Arm_C_Clipped_RMSE": 0.32865438736323316,
+      "Arm_C_Unclipped_RMSE": 0.32865438736323316,
+      "Arm_C_Clip_Pos1_Frac": 0.0,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.2513862040134269,
+      "Arm_D_Unclipped_RMSE": 0.2519168077934314,
+      "Arm_D_Clip_Hit_Frac": 0.03333333333333333,
+      "Arm_F_Clipped_RMSE": 0.2649570582009819,
+      "Arm_F_Unclipped_RMSE": 0.2654605378791185
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 30000,
+      "Feature_Map": "geometric",
+      "Arm_C_Clipped_RMSE": 0.22281621223383824,
+      "Arm_C_Unclipped_RMSE": 0.23036446343681852,
+      "Arm_C_Clip_Pos1_Frac": 0.03333333333333333,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.18070066254002326,
+      "Arm_D_Unclipped_RMSE": 0.18993012142022606,
+      "Arm_D_Clip_Hit_Frac": 0.03333333333333333,
+      "Arm_F_Clipped_RMSE": 0.17841675467111479,
+      "Arm_F_Unclipped_RMSE": 0.1877585149272096
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 30000,
+      "Feature_Map": "insertion_1d",
+      "Arm_C_Clipped_RMSE": 0.09500828407738217,
+      "Arm_C_Unclipped_RMSE": 0.09581990458595846,
+      "Arm_C_Clip_Pos1_Frac": 0.16666666666666666,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.055571227826082634,
+      "Arm_D_Unclipped_RMSE": 0.055669526585905384,
+      "Arm_D_Clip_Hit_Frac": 0.1,
+      "Arm_F_Clipped_RMSE": 0.04956640961506823,
+      "Arm_F_Unclipped_RMSE": 0.05075942073990115
+    },
+    {
+      "Mode": "Mode_I",
+      "Budget_B": 30000,
+      "Feature_Map": "insertion_standalone",
+      "Arm_C_Clipped_RMSE": 0.17980962822283889,
+      "Arm_C_Unclipped_RMSE": 0.18014800063320138,
+      "Arm_C_Clip_Pos1_Frac": 0.1,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.20000926967830443,
+      "Arm_D_Unclipped_RMSE": 0.20089788115767176,
+      "Arm_D_Clip_Hit_Frac": 0.13333333333333333,
+      "Arm_F_Clipped_RMSE": 0.17705504362529,
+      "Arm_F_Unclipped_RMSE": 0.17793426049679942
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 10000,
+      "Feature_Map": "Plain_matched",
+      "Arm_C_Clipped_RMSE": 0.22531793975089542,
+      "Arm_C_Unclipped_RMSE": 0.26630866351088933,
+      "Arm_C_Clip_Pos1_Frac": 0.5666666666666667,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.2721932774096219,
+      "Arm_D_Unclipped_RMSE": 0.306710706624712,
+      "Arm_D_Clip_Hit_Frac": 0.5,
+      "Arm_F_Clipped_RMSE": 0.2721770103124153,
+      "Arm_F_Unclipped_RMSE": 0.3068050329785035
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 10000,
+      "Feature_Map": "zne_cnot",
+      "Arm_C_Clipped_RMSE": 0.6103637414810551,
+      "Arm_C_Unclipped_RMSE": 0.6103825640964081,
+      "Arm_C_Clip_Pos1_Frac": 0.03333333333333333,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.6159448083903111,
+      "Arm_D_Unclipped_RMSE": 0.616613426313103,
+      "Arm_D_Clip_Hit_Frac": 0.03333333333333333,
+      "Arm_F_Clipped_RMSE": 0.612500562469542,
+      "Arm_F_Unclipped_RMSE": 0.6131729360890881
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 10000,
+      "Feature_Map": "geometric",
+      "Arm_C_Clipped_RMSE": 0.5799922673853116,
+      "Arm_C_Unclipped_RMSE": 0.580631447850578,
+      "Arm_C_Clip_Pos1_Frac": 0.06666666666666667,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.5753970770417625,
+      "Arm_D_Unclipped_RMSE": 0.5761598855437923,
+      "Arm_D_Clip_Hit_Frac": 0.06666666666666667,
+      "Arm_F_Clipped_RMSE": 0.5720664361809468,
+      "Arm_F_Unclipped_RMSE": 0.5728336799162574
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 10000,
+      "Feature_Map": "insertion_1d",
+      "Arm_C_Clipped_RMSE": 0.5695440210901377,
+      "Arm_C_Unclipped_RMSE": 0.5696995624621898,
+      "Arm_C_Clip_Pos1_Frac": 0.1,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.565985635255306,
+      "Arm_D_Unclipped_RMSE": 0.5667131989304288,
+      "Arm_D_Clip_Hit_Frac": 0.03333333333333333,
+      "Arm_F_Clipped_RMSE": 0.5657422652680526,
+      "Arm_F_Unclipped_RMSE": 0.5664701415231304
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 10000,
+      "Feature_Map": "insertion_standalone",
+      "Arm_C_Clipped_RMSE": 0.5671008284282151,
+      "Arm_C_Unclipped_RMSE": 0.5673293765761106,
+      "Arm_C_Clip_Pos1_Frac": 0.1,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.5860184206750553,
+      "Arm_D_Unclipped_RMSE": 0.5863092774204498,
+      "Arm_D_Clip_Hit_Frac": 0.06666666666666667,
+      "Arm_F_Clipped_RMSE": 0.5822925811542425,
+      "Arm_F_Unclipped_RMSE": 0.582585298034609
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 20000,
+      "Feature_Map": "Plain_matched",
+      "Arm_C_Clipped_RMSE": 0.037754054208939264,
+      "Arm_C_Unclipped_RMSE": 0.07323433739453984,
+      "Arm_C_Clip_Pos1_Frac": 0.7,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.04040852195257385,
+      "Arm_D_Unclipped_RMSE": 0.07566865989207286,
+      "Arm_D_Clip_Hit_Frac": 0.5,
+      "Arm_F_Clipped_RMSE": 0.04455382037053034,
+      "Arm_F_Unclipped_RMSE": 0.0566504108160326
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 20000,
+      "Feature_Map": "zne_cnot",
+      "Arm_C_Clipped_RMSE": 0.4073345300189204,
+      "Arm_C_Unclipped_RMSE": 0.42373760658024084,
+      "Arm_C_Clip_Pos1_Frac": 0.1,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.40997469544663573,
+      "Arm_D_Unclipped_RMSE": 0.43840859831614865,
+      "Arm_D_Clip_Hit_Frac": 0.16666666666666666,
+      "Arm_F_Clipped_RMSE": 0.4229976407515957,
+      "Arm_F_Unclipped_RMSE": 0.43809755161686936
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 20000,
+      "Feature_Map": "geometric",
+      "Arm_C_Clipped_RMSE": 0.39836225444108714,
+      "Arm_C_Unclipped_RMSE": 0.3983674502226524,
+      "Arm_C_Clip_Pos1_Frac": 0.03333333333333333,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.3702724129588928,
+      "Arm_D_Unclipped_RMSE": 0.3702724129588928,
+      "Arm_D_Clip_Hit_Frac": 0.0,
+      "Arm_F_Clipped_RMSE": 0.41162042710804514,
+      "Arm_F_Unclipped_RMSE": 0.41162042710804514
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 20000,
+      "Feature_Map": "insertion_1d",
+      "Arm_C_Clipped_RMSE": 0.3483534747095443,
+      "Arm_C_Unclipped_RMSE": 0.350036672127071,
+      "Arm_C_Clip_Pos1_Frac": 0.16666666666666666,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.3345493433434931,
+      "Arm_D_Unclipped_RMSE": 0.33479658389057454,
+      "Arm_D_Clip_Hit_Frac": 0.23333333333333334,
+      "Arm_F_Clipped_RMSE": 0.34409129492907,
+      "Arm_F_Unclipped_RMSE": 0.3442283105000041
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 20000,
+      "Feature_Map": "insertion_standalone",
+      "Arm_C_Clipped_RMSE": 0.3498320637088314,
+      "Arm_C_Unclipped_RMSE": 0.35321699348379326,
+      "Arm_C_Clip_Pos1_Frac": 0.26666666666666666,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.37513255805604667,
+      "Arm_D_Unclipped_RMSE": 0.3796199723262939,
+      "Arm_D_Clip_Hit_Frac": 0.13333333333333333,
+      "Arm_F_Clipped_RMSE": 0.3671920840791061,
+      "Arm_F_Unclipped_RMSE": 0.3717753540590073
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 30000,
+      "Feature_Map": "Plain_matched",
+      "Arm_C_Clipped_RMSE": 0.004654093588020524,
+      "Arm_C_Unclipped_RMSE": 0.044850588932314216,
+      "Arm_C_Clip_Pos1_Frac": 0.8333333333333334,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.005500912295636025,
+      "Arm_D_Unclipped_RMSE": 0.04057171097339157,
+      "Arm_D_Clip_Hit_Frac": 0.8,
+      "Arm_F_Clipped_RMSE": 0.004653272116445008,
+      "Arm_F_Unclipped_RMSE": 0.03264520928079039
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 30000,
+      "Feature_Map": "zne_cnot",
+      "Arm_C_Clipped_RMSE": 0.2976278983848145,
+      "Arm_C_Unclipped_RMSE": 0.2979707283379487,
+      "Arm_C_Clip_Pos1_Frac": 0.03333333333333333,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.26878037578262665,
+      "Arm_D_Unclipped_RMSE": 0.26878037578262665,
+      "Arm_D_Clip_Hit_Frac": 0.0,
+      "Arm_F_Clipped_RMSE": 0.2640664864134624,
+      "Arm_F_Unclipped_RMSE": 0.2640664864134624
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 30000,
+      "Feature_Map": "geometric",
+      "Arm_C_Clipped_RMSE": 0.28625924019743815,
+      "Arm_C_Unclipped_RMSE": 0.28625924019743815,
+      "Arm_C_Clip_Pos1_Frac": 0.0,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.17000634879724308,
+      "Arm_D_Unclipped_RMSE": 0.17000634879724308,
+      "Arm_D_Clip_Hit_Frac": 0.0,
+      "Arm_F_Clipped_RMSE": 0.16451731127525873,
+      "Arm_F_Unclipped_RMSE": 0.16451731127525873
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 30000,
+      "Feature_Map": "insertion_1d",
+      "Arm_C_Clipped_RMSE": 0.08923012899467982,
+      "Arm_C_Unclipped_RMSE": 0.08973517681796664,
+      "Arm_C_Clip_Pos1_Frac": 0.2,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.05082703609097593,
+      "Arm_D_Unclipped_RMSE": 0.053687837366623095,
+      "Arm_D_Clip_Hit_Frac": 0.16666666666666666,
+      "Arm_F_Clipped_RMSE": 0.04333809388765071,
+      "Arm_F_Unclipped_RMSE": 0.0460967924557638
+    },
+    {
+      "Mode": "Mode_II",
+      "Budget_B": 30000,
+      "Feature_Map": "insertion_standalone",
+      "Arm_C_Clipped_RMSE": 0.1890592791020762,
+      "Arm_C_Unclipped_RMSE": 0.1900754547178305,
+      "Arm_C_Clip_Pos1_Frac": 0.1,
+      "Arm_C_Clip_Neg1_Frac": 0.0,
+      "Arm_D_Clipped_RMSE": 0.1658167454056745,
+      "Arm_D_Unclipped_RMSE": 0.166192372720678,
+      "Arm_D_Clip_Hit_Frac": 0.16666666666666666,
+      "Arm_F_Clipped_RMSE": 0.15698753285522438,
+      "Arm_F_Unclipped_RMSE": 0.15741078290441962
+    }
+  ],
+  "n6_feature_range_and_hull_guard": [
+    {
+      "Mode": "Mode_I",
+      "circuit_idx": 0,
+      "outside_hull_frac": 0.0,
+      "mean_feat_mins": [
+        -0.9533333281675974,
+        -0.8600000043710073,
+        -0.7810000081857046
+      ],
+      "mean_feat_maxs": [
+        0.918833335240682,
+        0.8871666689713796,
+        0.8364999939997991
+      ],
+      "mean_target_feats": [
+        -0.26899999876817066,
+        0.060833333137755595,
+        0.3893333300948143
+      ],
+      "raw_Arm_C_RMSE": 0.18104721873513654,
+      "hull_guard_Arm_C_RMSE": 0.18104721873513654,
+      "pooled_hull_guard_RMSE": 0.2528400727845326
+    },
+    {
+      "Mode": "Mode_I",
+      "circuit_idx": 1,
+      "outside_hull_frac": 0.1,
+      "mean_feat_mins": [
+        -0.9846666682334173,
+        -0.9009523845854259,
+        -0.7176190444401332
+      ],
+      "mean_feat_maxs": [
+        0.8122857142062414,
+        0.735238094769773,
+        0.6164761852650416
+      ],
+      "mean_target_feats": [
+        -0.25933333379881723,
+        0.1053333328593345,
+        0.4039047630060287
+      ],
+      "raw_Arm_C_RMSE": 0.3190926041369343,
+      "hull_guard_Arm_C_RMSE": 0.30834738429188446,
+      "pooled_hull_guard_RMSE": 0.2528400727845326
+    },
+    {
+      "Mode": "Mode_II",
+      "circuit_idx": 0,
+      "outside_hull_frac": 0.0,
+      "mean_feat_mins": [
+        -0.9584705829620361,
+        -0.8887058847090777
+      ],
+      "mean_feat_maxs": [
+        0.9216470578137566,
+        0.889647059580859
+      ],
+      "mean_target_feats": [
+        -0.2597647037576227,
+        0.057411764145774
+      ],
+      "raw_Arm_C_RMSE": 0.16279799875481296,
+      "hull_guard_Arm_C_RMSE": 0.16279799875481296,
+      "pooled_hull_guard_RMSE": 0.21536928248469864
+    },
+    {
+      "Mode": "Mode_II",
+      "circuit_idx": 1,
+      "outside_hull_frac": 0.06666666666666667,
+      "mean_feat_mins": [
+        -0.9868333290020624,
+        -0.908500000834465,
+        -0.7203333328167597
+      ],
+      "mean_feat_maxs": [
+        0.7801666658682128,
+        0.7101666697611412,
+        0.5933333293845257
+      ],
+      "mean_target_feats": [
+        -0.25583333646257717,
+        0.0966666666790843,
+        0.40799999982118607
+      ],
+      "raw_Arm_C_RMSE": 0.26960191948216083,
+      "hull_guard_Arm_C_RMSE": 0.2574192441861637,
+      "pooled_hull_guard_RMSE": 0.21536928248469864
+    }
+  ],
+  "n6_standalone_spike_diagnostic": [
+    {
+      "Mode": "Mode_I",
+      "lam_floor": 0.0,
+      "Arm_C_RMSE": 0.25942068674897406,
+      "C0_RMSE": 0.18104721873513654,
+      "C1_RMSE": 0.3190926041369343,
+      "median_kappa": 117.87553657856775,
+      "max_kappa": 5233.862973885456,
+      "median_selected_lam": 0.1
+    },
+    {
+      "Mode": "Mode_I",
+      "lam_floor": 0.01,
+      "Arm_C_RMSE": 0.24633002444481245,
+      "C0_RMSE": 0.1642706090480233,
+      "C1_RMSE": 0.3072004701965075,
+      "median_kappa": 113.33165329106976,
+      "max_kappa": 941.4071503628005,
+      "median_selected_lam": 0.1
+    },
+    {
+      "Mode": "Mode_I",
+      "lam_floor": 0.1,
+      "Arm_C_RMSE": 0.24189823464181967,
+      "C0_RMSE": 0.18282776557616548,
+      "C1_RMSE": 0.28914273288478887,
+      "median_kappa": 103.07351785980876,
+      "max_kappa": 151.8662994390119,
+      "median_selected_lam": 0.1
+    },
+    {
+      "Mode": "Mode_II",
+      "lam_floor": 0.0,
+      "Arm_C_RMSE": 0.2226975340984242,
+      "C0_RMSE": 0.16279799875481296,
+      "C1_RMSE": 0.26960191948216083,
+      "median_kappa": 126.62209903671729,
+      "max_kappa": 1585.8892908378455,
+      "median_selected_lam": 0.01
+    },
+    {
+      "Mode": "Mode_II",
+      "lam_floor": 0.01,
+      "Arm_C_RMSE": 0.2190738373987687,
+      "C0_RMSE": 0.16451867781120103,
+      "C1_RMSE": 0.2625267550488874,
+      "median_kappa": 121.66050851859626,
+      "max_kappa": 856.7163344878619,
+      "median_selected_lam": 0.01
+    },
+    {
+      "Mode": "Mode_II",
+      "lam_floor": 0.1,
+      "Arm_C_RMSE": 0.22322464816116275,
+      "C0_RMSE": 0.19900057909182664,
+      "C1_RMSE": 0.24506582098380722,
+      "median_kappa": 83.44756292709997,
+      "max_kappa": 161.60051464123796,
+      "median_selected_lam": 0.1
+    }
+  ],
+  "n4_floor_summary": [
+    {
+      "Mode": "Mode_I",
+      "Feature_Map": "plain",
+      "Unmitigated_RMSE": 0.03547786932409506,
+      "Arm_C_RMSE": 0.05660519242909399,
+      "Arm_D_RMSE": 0.056788896509202096,
+      "Arm_E_Oracle_RMSE": 0.05454672275015635
+    },
+    {
+      "Mode": "Mode_I",
+      "Feature_Map": "zne_cnot",
+      "Unmitigated_RMSE": 0.03547786932409506,
+      "Arm_C_RMSE": 0.05045638621534504,
+      "Arm_D_RMSE": 0.044555452034948075,
+      "Arm_E_Oracle_RMSE": 0.014249484942556742
+    },
+    {
+      "Mode": "Mode_I",
+      "Feature_Map": "geometric",
+      "Unmitigated_RMSE": 0.03547786932409506,
+      "Arm_C_RMSE": 0.05912316217029113,
+      "Arm_D_RMSE": 0.05573150755982495,
+      "Arm_E_Oracle_RMSE": 0.038278492296637594
+    },
+    {
+      "Mode": "Mode_I",
+      "Feature_Map": "insertion_1d",
+      "Unmitigated_RMSE": 0.03547786932409506,
+      "Arm_C_RMSE": 0.04933862768559946,
+      "Arm_D_RMSE": 0.05876619187295635,
+      "Arm_E_Oracle_RMSE": 0.015059347672492823
+    },
+    {
+      "Mode": "Mode_I",
+      "Feature_Map": "insertion_standalone",
+      "Unmitigated_RMSE": 0.03547786932409506,
+      "Arm_C_RMSE": 0.05368844523994113,
+      "Arm_D_RMSE": 0.056883633688681816,
+      "Arm_E_Oracle_RMSE": 0.02176911091112621
+    },
+    {
+      "Mode": "Mode_II",
+      "Feature_Map": "Plain_matched",
+      "Unmitigated_RMSE": 0.03547786932409506,
+      "Arm_C_RMSE": 0.029285901245562556,
+      "Arm_D_RMSE": 0.028981140005560395,
+      "Arm_E_Oracle_RMSE": 0.02604537039315383
+    },
+    {
+      "Mode": "Mode_II",
+      "Feature_Map": "zne_cnot",
+      "Unmitigated_RMSE": 0.03547786932409506,
+      "Arm_C_RMSE": 0.046370687881685316,
+      "Arm_D_RMSE": 0.04266136672982896,
+      "Arm_E_Oracle_RMSE": 0.01744205893970764
+    },
+    {
+      "Mode": "Mode_II",
+      "Feature_Map": "geometric",
+      "Unmitigated_RMSE": 0.03547786932409506,
+      "Arm_C_RMSE": 0.06639826459125511,
+      "Arm_D_RMSE": 0.05418727478879371,
+      "Arm_E_Oracle_RMSE": 0.03870850445328378
+    },
+    {
+      "Mode": "Mode_II",
+      "Feature_Map": "insertion_1d",
+      "Unmitigated_RMSE": 0.03547786932409506,
+      "Arm_C_RMSE": 0.05524922029286756,
+      "Arm_D_RMSE": 0.055666043017415734,
+      "Arm_E_Oracle_RMSE": 0.01671916443630429
+    },
+    {
+      "Mode": "Mode_II",
+      "Feature_Map": "insertion_standalone",
+      "Unmitigated_RMSE": 0.03547786932409506,
+      "Arm_C_RMSE": 0.04832649910933912,
+      "Arm_D_RMSE": 0.05243580095852876,
+      "Arm_E_Oracle_RMSE": 0.024164755840690624
+    }
+  ]
+}

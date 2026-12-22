@@ -1,0 +1,946 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\def\UrlBreaks{\do\/\do-\do\_}
+\usepackage{microtype}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[section]{placeins}
+\usepackage{cite}
+\usepackage[hidelinks,breaklinks=true]{hyperref}
+
+\pagestyle{plain}
+\newcommand{\abstractfont}{\normalfont}
+\setlength{\emergencystretch}{1.5em}
+
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.70}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{4}
+\setcounter{totalnumber}{6}
+
+\input{generated_numbers}
+\renewcommand{\texttt}[1]{#1}
+
+\begin{document}
+
+\title{Budget-Aware Evaluation and Characterization of Clifford Data Regression Feature Maps for Quantum Error Mitigation}
+
+\author{
+Ridam~Sharma\\
+Department of Computer Science and Engineering\\
+Rajkiya Engineering College, Kannauj\\
+Kannauj, Uttar Pradesh 209732, India
+\and
+Abhishek~Bajpai\\
+Department of Computer Science and Engineering\\
+Rajkiya Engineering College, Kannauj\\
+Kannauj, Uttar Pradesh 209732, India
+}
+
+\date{}
+
+\maketitle
+
+\begin{abstract}
+{\abstractfont
+Clifford Data Regression (CDR) mitigates quantum noise using classically simulable near-Clifford training circuits. Recent extensions add circuit-repetition (Geometric) CDR, CNOT-folding Zero-Noise Extrapolation (ZNE-CNOT), and rotation insertion, reporting gains over Plain CDR at fixed training-sample counts where folded feature maps consume substantially more measurement shots. This work evaluates whether those advantages persist when total shot budgets are held equal. We compare the feature maps under three shot-accounting rules---a strict total-shot ceiling (Mode~I), target-shot parity (Mode~II), and Neyman target allocation (Mode~III)---across depth-30 simulation ensembles and cached experiments on the \QpuBackend{} processor, enforcing unified degrees-of-freedom admissibility and circuit-level statistical inference. Under equal total budgets with automatic multi-$J$ selection, Plain CDR matches or outperforms folded maps across low and moderate budgets, while selection-free fixed $J=2$ folding overtakes fixed Plain sooner once selection overhead is removed. On superconducting hardware ($B \le 30\text{k}$, $N=10$ circuits, raw readout), Plain CDR lowers unmitigated error across arms (significant after Holm correction under LOOCV, not significant at $\alpha=0.05$ under 80/20 selection), while this regime cannot test the crossover and relaxing admissibility induces high-variance spikes.
+}
+\end{abstract}
+
+\noindent Keywords: Quantum error mitigation, Clifford data regression, zero-noise extrapolation, shot budget, bias-variance trade-off, NISQ processors, superconducting qubits, statistical benchmarking.
+
+\section{Introduction}
+\label{sec:introduction}
+
+Noise limits what near-term quantum processors can compute, and utility-scale experiments on superconducting hardware now depend on error mitigation to recover useful expectation values~\cite{kim2023,preskill2018}. Mitigation reduces bias without fault-tolerant encoding, but each method pays for that reduction with extra sampling cost~\cite{endo2021,cai2023}. On cloud hardware the scarce resource is therefore measurement shots and runtime quota, not classical compute, so a fair comparison of methods must hold that resource fixed.
+
+Zero-noise extrapolation (ZNE) amplifies noise by gate folding or pulse stretching and extrapolates to zero noise~\cite{temme2017,li2017,giurgica2020,he2020,kandala2019}. Probabilistic error cancellation (PEC) inverts a learned noise model by quasiprobability sampling, at a sampling overhead that grows exponentially with circuit volume~\cite{temme2017,endo2018,van_den_berg2023}. Learning-based methods take a different route. Clifford Data Regression (CDR)~\cite{czarnik2021} trains a regression from noisy to ideal expectation values on near-Clifford circuits that are classically simulable~\cite{gottesman1998,aaronson2004}, and variable-noise CDR (vn-CDR)~\cite{lowe2021} adds noise-scaled features. These methods need no explicit noise model and use inexpensive classical training, which has driven recent work on training-set selection and shot efficiency~\cite{czarnik2025}, machine-learning mitigation at scale~\cite{liao2024} and chemistry-specific variants~\cite{zhao2025}.
+
+P\'erez-Guijarro et al.~\cite{perezguijarro2026} generalized CDR with higher-dimensional feature vectors:
+\begin{equation}
+    \hat{O}_{\text{CDR}} = \mathbf{w}^T \mathbf{f}(C_{\text{target}}), \qquad \mathbf{f}(C) = \left[1, f_1(C), \dots, f_J(C)\right]^T,
+    \label{eq:cdr_linear_ansatz}
+\end{equation}
+built from circuit-repetition (Geometric) CDR, ZNE-CNOT folding and rotation insertion, and derived estimation-error bounds for a fixed sample count. Their primary benchmark sweeps feature dimensions $J\in[1,7]$ at fixed $S=120$, while an extended capacity figure sweeps up to $J=15$. A $J$-dimensional folded feature vector needs $K_m(J)=J$ noisy executions per circuit, whereas Plain CDR needs one. At $S=120$ and $N=1{,}000$ shots, $J=15$ consumes $1{,}800{,}000$ shots against $120{,}000$ for Plain CDR, a $15\times$ disparity (and $7\times$ at $J=7$). Extra shots, rather than a better feature map, may therefore explain part of any reported folded-map gain.
+
+The same multiplier works against a folded map once the total budget $B$ is fixed. Calibration needs $(S+1)\,K_m(J)\,N \le B$ shots, so $S \approx B/(JN)-1$. At $B=200\text{k}$ and $N=1{,}000$, Plain CDR can train on $S=199$ circuits, whereas $J=15$ leaves $S\approx12$, below the admissibility floor $2(J+1)=32$ that we impose in Section~\ref{sec:methodology}. A comparison that ignores this effect compares different amounts of hardware time, and its ranking of feature maps need not survive an equal-budget test.
+
+Finite shot budgets are known to reorder mitigation techniques~\cite{bultrini2023}, and closed-form finite-shot analyses now compare PEC and linear CDR for Pauli observables~\cite{scavino2026}. Neither study isolates the $K_m(J)$ multiplier of CDR feature maps, the shrinking of $S$ as $S=\mathcal{O}(B/(JN))$ under a fixed budget $B$, the cost of selecting hyperparameters from finite validation data, or circuit-level confidence intervals (CIs) on hardware. Three questions remain. How does $K_m(J)$ compression reorder Plain and folded CDR? How much of the folded advantage comes from uncharged target shots ($JN$ versus $N$)? And how does validation variance move the practical crossover budget in simulation and on superconducting hardware?
+
+This work makes five contributions:
+\begin{itemize}
+    \item We formalize the method-specific shot multiplier $K_m(J)$ across three accounting rules: Mode~I (total-shot ceiling), Mode~II (target-shot parity), and Mode~III (Neyman target allocation).
+    \item We run a unified equal-budget benchmark with degrees-of-freedom admissibility and uncapped Plain calibration across fixed-parameter, split-validation, cross-validation, and leave-one-out selection arms.
+    \item We use a bias-variance plus target-shot-noise decomposition as an interpretable cross-budget interpolation model capturing shot-per-circuit scaling and crossover consistency, extended across noise levels, qubit widths, shot-per-circuit sweeps, and a Heron-calibrated readout-noise simulation.
+    \item We audit cached \QpuBackend{} experiments at the independent circuit level, covering primary, hold-out, QFT, high-budget, solo versus multiplexed, and variable-width suites under both strict and relaxed admissibility rules.
+    \item We quantify the Validation Tax under full-grid and equal-grid oracles and provide budget-indexed practical guidelines for error mitigation.
+\end{itemize}
+
+The folded-map advantage is therefore largely a shot-count effect below the crossover budget. Section~\ref{sec:related_work} reviews prior mitigation work. Section~\ref{sec:system_model} defines the noise model and feature maps, Section~\ref{sec:methodology} develops the budget-aware framework, and Section~\ref{sec:results} reports simulator and hardware results. Limitations and practical guidelines follow in Sections~\ref{sec:limitations} and~\ref{sec:conclusion}.
+
+\section{Related Work}
+\label{sec:related_work}
+
+\subsection{Quantum Error Mitigation Methods}
+Zero-noise extrapolation and its digital realizations by gate folding and identity insertion~\cite{temme2017,li2017,giurgica2020,he2020} have been demonstrated on superconducting processors~\cite{kandala2019,kim2023}. Probabilistic error cancellation~\cite{temme2017,endo2018} removes bias in principle, and sparse Pauli-Lindblad noise learning~\cite{van_den_berg2023} makes it practical for larger circuits. Even so, its sampling variance grows exponentially with circuit volume. Randomized compiling turns coherent errors into stochastic Pauli noise, which sharpens noise models and makes extrapolation more reliable~\cite{wallman2016}. Symmetry verification~\cite{bonetmonroig2018} and subspace expansion~\cite{mcclean2020} filter errors after the fact using known symmetries or an expanded variational subspace, at the cost of extra measurements. Virtual distillation and related purity methods~\cite{huggins2021,koczor2021} suppress incoherent errors exponentially in the copy count, but require multi-copy measurements. The surveys in~\cite{endo2021,cai2023} reach the same conclusion: every technique trades bias against variance, and total measurement shots govern that trade.
+
+\subsection{Learning-Based Mitigation and Clifford Data Regression}
+CDR~\cite{czarnik2021} fits a linear relation between noisy and ideal expectation values on near-Clifford circuits that can be simulated in polynomial time~\cite{gottesman1998,aaronson2004}. It sits inside a broader family of learning-based mitigation methods that train on classically tractable circuits and apply the model to the target circuit~\cite{strikis2021}. Variable-noise CDR (vn-CDR)~\cite{lowe2021} adds global noise-scaled features, CDR has been applied to quench dynamics~\cite{sopena2021}, and Clifford perturbation approximation widens the tractable training domain via sparse Pauli dynamics~\cite{zhang2024_cpdr}. More recent variants improve training-set selection and cut shot cost~\cite{czarnik2025}, apply physics-guided linear regression over circuit metadata~\cite{chaudhari2026}, scale machine-learning mitigation up~\cite{liao2024}, or extrapolate in non-Clifford gate count alongside energy sampling for molecular simulation outside our fixed-topology scope~\cite{zhao2025}. P\'erez-Guijarro et al.~\cite{perezguijarro2026} unified Geometric circuit-repetition, ZNE-CNOT (a CNOT-local realization of vn-CDR), and rotation-insertion feature maps and proved estimation-error bounds for a fixed sample count $S$. Our study starts from their feature maps.
+
+\subsection{Shot Budgets and Statistical Benchmarking}
+Bultrini et al.~\cite{bultrini2023} established earlier that finite shot budgets reorder QEM techniques when comparing ZNE, CDR, and vn-CDR at fixed configurations. Prodius et al.~\cite{prodius2023} formulated robust experimental design under finite measurement budgets and noise uncertainty. The arXiv preprints of Scavino~\cite{scavino2026,scavino2026_zne} derive closed-form finite-shot windows for PEC and linear CDR on Pauli observables, and help--harm MSE boundaries for Richardson ZNE, while Scheiber~\cite{scheiber2026} analyzes classically augmented ZNE under variance-optimal shot allocation. Zhang et al.~\cite{zhang2026_trust} further show that under budget constraints and miscalibration, unconstrained extrapolation often underperforms unmitigated expectations on IBM Heron processors. Measurement cost is also a central bottleneck for variational algorithms~\cite{wecker2015}, motivating shot-aware benchmarking strategies for optimization~\cite{demarty2026} and online classical-surrogate circuit learning for variational parameter optimization~\cite{oleary2025}. Table~\ref{tab:related_work_comparison} contrasts these studies against the present work: what remains missing is an empirical equal-budget evaluation of multi-feature CDR maps that accounts for $K_m(J)$ sample compression, target-shot parity ($JN$ vs.\ $N$), autonomous validation variance, and circuit-level confidence intervals on superconducting hardware. Sections~\ref{sec:methodology}--\ref{sec:results} address these questions jointly.
+
+\begin{table}[!htbp]
+\centering
+\caption{Comparison of Finite-Shot Error-Mitigation Benchmarking and Learning Studies}
+\label{tab:related_work_comparison}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l ccccc}
+\toprule
+Study & Feature Maps & $K_m(J)$ Budget Ceiling & Target Parity & Selection Cost & Circuit-Level QPU CIs \\
+\midrule
+Czarnik et al.~\cite{czarnik2021} & Plain CDR & Fixed $S$ & No & Minimal & Descriptive \\
+Lowe et al.~\cite{lowe2021} & vn-CDR & Fixed $S$ & No & Minimal & Descriptive \\
+Bultrini et al.~\cite{bultrini2023} & Multi-QEM & Total $B$ & Protocol-level & No & No \\
+P\'erez-Guijarro et al.~\cite{perezguijarro2026} & Plain / Geom / ZNE / Ins & Fixed $S=120$ & No & Fixed grid & Simulator only \\
+Scavino~\cite{scavino2026,scavino2026_zne} & PEC, Linear CDR, ZNE & Closed-form $B$ & Analytic & No & Aer / QPU checks \\
+Zhang et al.~\cite{zhang2026_trust} & ZNE / CDR Trust & Budget-aware & Partial & Calibration audit & IBM Heron \\
+This Work & Plain, Geom, ZNE, Ins & Mode~I ($B_{\text{tot}} \le B$) & Mode~II \& III & Arms A--F & $N=10$ / $N=15$ Heron~r2 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\section{Preliminaries: Noise Model and CDR Feature Maps}
+\label{sec:system_model}
+
+\subsection{Noise Model}
+Consider an $n$-qubit target quantum circuit acting on $|0\rangle^{\otimes n}$ composed of single-qubit rotations $R_X(\theta)$, $R_Y(\theta)$, $R_Z(\theta)$ and two-qubit entangling gates $\mathrm{CNOT}$ (mapped to native $\mathrm{CZ}$ on \QpuBackend{}). Under ideal noiseless evolution $\mathcal{U}_{\text{ideal}}$, the target Pauli expectation value is $y_{\text{ideal}} = \mathrm{Tr}[O \, \mathcal{U}_{\text{ideal}}(|0\rangle\langle 0|^{\otimes n})]$ for traceless observable $O = Z^{\otimes n}$ (or $Z_0 Z_1$ in variable-width scaling). In simulation, after each $\mathrm{CNOT}$ gate the circuit applies two independent single-qubit depolarizing channels $\mathcal{E}_1(\rho) = (1 - p_{\text{PL}})\rho + \frac{p_{\text{PL}}}{3}(X\rho X + Y\rho Y + Z\rho Z)$ on control and target qubits, with $p_{\text{PL}} = \frac{3}{4}p_{\text{base}}$ so each marginal matches $D_p(\rho) = (1-p_{\text{base}})\rho + p_{\text{base}}I/2$. For the two-qubit tensor channel $\mathcal{E}_1 \otimes \mathcal{E}_1$, entanglement fidelity is $F_e = (1 - p_{\text{PL}})^2$ and average two-qubit gate infidelity is $r_{\text{avg}} = \frac{4}{5}(1 - F_e)$. Thus our nominal $p_{\text{base}} = 0.10$ ($p_{\text{PL}} = 0.075$) regime corresponds to two-qubit infidelity $1 - F_e = \SimNoisePTenInfidFe{}$ ($r_{\text{avg}} = \SimNoisePTenInfidAvg{}$), while realistic lower noise $p_{\text{base}} = 0.02$ ($p_{\text{PL}} = 0.015$) gives $1 - F_e = \SimNoisePZeroTwoInfidFe{}$ ($r_{\text{avg}} = \SimNoisePZeroTwoInfidAvg{}$). With finite $N$ measurement shots, a single circuit execution yields the binomial unbiased empirical estimator $\tilde{f}(C) \in [-1, 1]$ with sampling variance $\mathrm{Var}[\tilde{f}(C)] = (1 - \mathbb{E}[\tilde{f}(C)]^2)/N$.
+
+\subsection{Near-Clifford Training Ensembles}
+Near-Clifford training circuits $\{C_i\}_{i=1}^S$ preserve the gate topology and CNOT placement of $C_{\text{target}}$. We replace most non-Clifford rotation angles with Clifford angles $k\pi/2$ ($k \in \{0,1,2,3\}$) and retain $t$ non-Clifford rotations ($t=3$ in primary $n=3$ runs; Table~\ref{tab:protocol_spec})~\cite{czarnik2021, perezguijarro2026}. Exact noiseless labels $y_i = \langle O \rangle_{\text{ideal}}(C_i)$ are classically evaluated, while noisy expectations are estimated using $N$ measurement shots. In the weighted-sampler ablation (Section~\ref{sec:ablation_standalone}), non-Clifford rotations are instead drawn from the per-rotation quasiprobability channel decomposition over $\{I, P, \sqrt{P}\}$ with probabilities $p \propto (|a|, |b|, |c|)$ from~\cite{perezguijarro2026}, discarding importance signs and norms in unweighted ridge regression.
+
+\subsection{Feature Maps and Shot Multipliers}
+We evaluate four primary feature map families plus standalone-insertion and global-CNOT ablation variants (Table~\ref{tab:protocol_spec})~\cite{perezguijarro2026}.
+
+Plain CDR ($J=1$, $K_{\text{plain}} = 1$) uses the affine two-parameter model
+\begin{equation}
+    \mathbf{f}_{\text{plain}}(C) = \left[1, \, \tilde{f}^{(1)}(C)\right]^T,
+    \label{eq:plain_feature}
+\end{equation}
+with a single unperturbed circuit execution ($K_{\text{plain}} = 1$).
+
+ZNE-CNOT CDR ($K_{\text{zne}}(J) = J$, a CNOT-local realization of vn-CDR~\cite{lowe2021}) builds multi-noise features across $j \in \{1, \dots, J\}$:
+\begin{equation}
+    \mathbf{f}_{\text{ZNE}}(C) = \left[1, \, \tilde{f}^{(1)}(C), \, \tilde{f}^{(2)}_{\text{fold}}(C), \dots, \tilde{f}^{(J)}_{\text{fold}}(C)\right]^T,
+    \label{eq:zne_feature}
+\end{equation}
+requiring $K_{\text{zne}}(J) = J$ noisy circuit evaluations per sample because level $j=1$ shares the baseline unperturbed circuit. In our primary simulator benchmarks, ZNE-CNOT uses partial round-robin single-CNOT folding ($2(j-1)$ added $\mathrm{CNOT}$s at level $j$) matching~\cite{perezguijarro2026}; on \QpuBackend{} and in the global-folding simulation ablation (Section~\ref{sec:ablation_standalone}), every $\mathrm{CX}$ gate is barrier-folded ($2(j-1)N_{\text{CNOT}}$ added gates at level $j$).
+
+Circuit-repetition (Geometric) CDR ($K_{\text{geom}}(J) = J$) concatenates the circuit $j$ times ($C \mapsto C^j$, $j \in \{1, \dots, J\}$):
+\begin{equation}
+    \mathbf{f}_{\text{geom}}(C) = \left[1, \, \tilde{f}^{(1)}(C), \, \tilde{f}^{(2)}(C^2), \dots, \tilde{f}^{(J)}(C^J)\right]^T,
+    \label{eq:geom_feature}
+\end{equation}
+which preserves the ideal unitary $U^j = U$ only when $C$ is periodic or identity-compiled. On general non-periodic depth-30 circuits, $C^j$ alters the ideal unitary while amplifying depth by $j\times$.
+
+1D Rotation Insertion CDR ($K_{\text{ins}}(J) = J$) inserts $j-1$ small non-Clifford rotations $R_X(\pi/8)$ at midpoint $\lfloor L/2 \rfloor$ on wire~$1$ in simulation, whereas hardware insertion\_1d combines one midpoint $R_X(\pi/8)$ gate with global $\mathrm{CX}$ folding ($2(j-1)N_{\text{CNOT}}$ added gates). The standalone $R_X(\pi/8)$ ablation inserts a single angle-accumulated rotation $R_X((j-1)\pi/8)$ on wire~$0$ at $\mathrm{round}(L/2)$ with zero added $\mathrm{CNOT}$s. Every variant uses $K_{\text{ins}}(J) = J$ distinct quantum executions per circuit; to isolate insertion effects from gate-folding effects, primary simulations evaluate pure insertion and ZNE-CNOT separately rather than combined insertion-ZNE.
+
+\begin{table}[!htbp]
+\centering
+\caption{Experimental Circuit Ensembles, Noise Schedules, Folding Definitions, and Regression Protocol Specifications}
+\label{tab:protocol_spec}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.19\textwidth} >{\raggedright\arraybackslash}p{0.40\textwidth} >{\raggedright\arraybackslash}p{0.35\textwidth}}
+\toprule
+Suite / Component & Circuit \& Ensemble Specification & Noise / Feature-Map / Sampler Rule \\
+\midrule
+Primary Sim ($n=3$) & $30$ depth-30 random circuits ($2$--$11$ CNOTs, mean $7.40$)\newline $y_{\text{ideal}} \in [-0.8056, +0.6772]$ (mean $-0.1110$, SD $0.3645$) & Depolarizing $p_{\text{PL}}=0.075$ ($1-F_e=\SimNoisePTenInfidFe{}$) and $0.015$ ($1-F_e=\SimNoisePZeroTwoInfidFe{}$); $t=3$ non-Clifford \\
+Extended Sim ($n=5$) & $20$ depth-30 circuits $\times$ $20$ seeds\newline $Z^{\otimes 5}$, $t=3$ & Partial ZNE ($2(j-1)$ CNOTs); $\Lambda_{\text{sim}}$ (\SimLambdaGridCount{} pts) \\
+Primary QPU ($N=10, 5$) & Depth-30, $7$ CXs ($i \equiv 3 \bmod 4$), $\theta \sim \mathcal{U}[0.2, 2.8]$, $Z^{\otimes 3}$ & Global CX folding ($2(j-1)N_{\text{CNOT}}$ CXs); $\Lambda_{\text{QPU}}$ (\QpuLambdaGridCount{} pts) \\
+QPU Scaling ($n \in \{4,5,6,8\}$) & $N=2$ depth-30 circuits/width ($7$ CXs), $|y_{\text{ideal}}| > 0.25$, $Z_0 Z_1$ & $t=3$ non-Clifford; global CX folding; SamplerV2 raw \\
+QPU QFT & Boundary: $21$ gates ($6$ CXs, $\langle ZZZ\rangle=+1$)\newline Interior: $+R_Y(0.95)$ ($\QpuQftIntIdealZZZ{}$) & Global CX / ins\_1d / Standalone $R_X((j-1)\pi/8)$ \\
+Weighted Sampler (Sec.~\ref{sec:ablation_standalone}) & Quasiprobability channel $p \propto (|a|,|b|,|c|)$ over $\{I, P, \sqrt{P}\}$~\cite{perezguijarro2026} & Unweighted ridge fit (signs/norms discarded) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Regularized Regression Calibration}
+Given a calibration design matrix $X \in \mathbb{R}^{S \times (J+1)}$ and ideal labels $\mathbf{y} \in \mathbb{R}^S$, we fit weights using $\ell_2$-regularized ridge regression~\cite{hoerl1970}. The intercept remains unpenalized via the diagonal penalty matrix $R = \mathrm{diag}(10^{-9}, \lambda, \dots, \lambda)$:
+\begin{equation}
+    \hat{\mathbf{w}} = \left(X^T X + R\right)^{-1} X^T \mathbf{y},
+    \label{eq:ridge_solution}
+\end{equation}
+over the \SimLambdaGridCount{}-point simulator grid $\Lambda_{\text{sim}} = \{10^{-6}, 10^{-5}, 10^{-4}, 10^{-3}, 10^{-2}, 10^{-1}\}$ and the \QpuLambdaGridCount{}-point hardware grid $\Lambda_{\text{QPU}} = \{10^{-4}, 10^{-3}, 10^{-2}, 10^{-1}\}$. Final predictions are clipped via $\hat{O}_{\text{mit}} = \mathrm{clip}(\hat{\mathbf{w}}^T \mathbf{f}(C_{\text{target}}), -1, 1)$~\cite{perezguijarro2026}. We evaluate both clipped and unclipped estimators explicitly on boundary-valued benchmarks such as QFT.
+
+\section{Proposed Budget-Aware Evaluation Framework}
+\label{sec:methodology}
+
+\subsection{Shot-Accounting Modes}
+Let $B$ be the allocated quantum shot budget and $N$ the shots per circuit evaluation, framing shot allocation as an experimental-design problem under measurement uncertainty~\cite{prodius2023}. Mode~I (strict total-shot ceiling) charges both calibration and target measurements to $B$:
+\begin{equation}
+\begin{aligned}
+    B_{\text{total}}(S, J, m) &= \left(S + 1\right) K_m(J) N \le B, \\
+    S_{\max}(B, J) &= \left\lfloor \frac{B}{K_m(J) N} \right\rfloor - 1.
+\end{aligned}
+    \label{eq:mode_i_budget}
+\end{equation}
+Mode~II (Target-Shot Parity) keeps calibration within $B_{\text{calib}} = S K_m(J) N \le B$ and gives the target comparison matched total target shots $K_m(J) N$. Plain CDR therefore evaluates the target circuit $J$ independent times at $N$ shots each and averages the results to form $\bar{f}_{\text{plain}}(C_{\text{target}})$, with variance reduced by $1/J$. The comparison then isolates feature-map extrapolation power from hidden extra target-circuit measurements.
+
+Mode~III (Optimal Variance-Weighted Target Allocation and Matched Accounting) separates sample-count compression from target shot variance. Following Krebsbach et al.~\cite{krebsbach2022}, for a fitted folded weight vector $\hat{\mathbf{w}} = [w_0, w_1, \dots, w_J]^T$, target feature-vector shot noise scales as $\sum_{j=1}^J w_j^2 \sigma_j^2 / N_j$ under fixed total target shots $\sum_{j=1}^J N_j = J N$. Under an equal noise-variance proxy $\sigma_j^2$, Lagrange minimization yields the Cauchy--Schwarz Neyman allocation $N_j^* \propto |w_j|$, with minimum-one rounding preserving $\sum_{j=1}^J N_j^* = J N$. Because Mode~III matches $B_{\text{calib}} = S_m K_m(J) N \le B$ and gives the target $JN$ shots, total folded consumption is $(S_m+1)JN$ (e.g., \SimMThreeDispZneTwohundredkFoldedShots{} mean shots for ZNE-CNOT at $B=200\text{k}$, mean $\hat{S}=\SimMThreeDispZneTwohundredkMeanS{}, \hat{J}=\SimMThreeDispZneTwohundredkMeanJ{}$). Comparing against sample-matched Plain $(S_m, N)$ (\SimMThreeDispZneTwohundredkPlainSNShots{} shots, \SimMThreeDispZneTwohundredkRatioSN{} lower) or target-matched Plain $(S_m, JN)$ (\SimMThreeDispZneTwohundredkPlainSJNShots{} total shots, $(S_m+J)N$, \SimMThreeDispZneTwohundredkRatioSJN{} lower than Mode~III ZNE-CNOT) highlights Plain's shot-count advantage because Plain always uses $K_{\text{plain}}=1$. To test whether Plain CDR itself benefits from reallocating target shots within Mode~I, Section~\ref{sec:extensions} also evaluates a deployable budget-optimal Plain rule optimizing $(S^*, N_{\text{cal}}^*, N_{\text{target}}^*)$ under $S N_{\text{cal}} + N_{\text{target}} \le B$ by minimizing 80/20 calibration validation MSE plus the analytical target-shot variance proxy $\hat{w}_1^2(1 - \tilde{f}^2)/N_{\text{target}}$ (with zero target-label oracle access), alongside a post-hoc oracle split bound.
+
+\subsection{Feasible Frontier and Crossover Analysis}
+Combining the budget constraint~\eqref{eq:mode_i_budget} with standard linear regression excess variance $\mathcal{O}((J+1)/S)$ gives the Mode~I feasible trade-off frontier:
+\begin{equation}
+    S(B, J) \approx \frac{B}{K_m(J) N} \propto \frac{B}{J N}.
+    \label{eq:feasible_frontier}
+\end{equation}
+Substituting~\eqref{eq:feasible_frontier} into standard ridge/OLS generalization bounds yields the fixed-budget estimation error scaling law:
+\begin{equation}
+    \text{SE}_{\text{est}}(B, J) \sim \sqrt{\frac{J+1}{S(B, J)}} \approx \sqrt{\frac{J(J+1)N}{B}} = \mathcal{O}\left( J \sqrt{\frac{N}{B}} \right),
+    \label{eq:fixed_budget_scaling}
+\end{equation}
+showing that estimation error grows linearly with feature dimension $J$ rather than $\sqrt{J}$ because $K_m(J) = J$ reduces sample size simultaneously (with exact prefactor $\sqrt{6} \approx 2.45$ rather than $2$ at $J=2$). To connect variance scaling quantitatively with~\cite{perezguijarro2026}, we decompose mean squared error (MSE) at fixed $J$ into approximation bias, calibration variance in $S$, and target shot noise in the target measurement budget $N_{\text{target}}$ ($= N$ under single-copy Mode~I):
+\begin{equation}
+    \text{MSE}(B, J, N_{\text{target}}) \approx \mathrm{bias}^2(J) + C_1 \frac{J}{S} + C_2 \frac{\|\mathbf{w}_{1:J}\|^2}{N_{\text{target}}}, \quad S = \frac{B}{JN} - 1,
+    \label{eq:m3_decomposition}
+\end{equation}
+evaluated against an unweighted $C_2 J / N_{\text{target}}$ form and an augmented $C_2 \|\mathbf{w}_{1:J}\|^2/N_{\text{target}} + C_3/N_{\text{target}}$ errors-in-variables (EIV) attenuation term. Setting $\text{MSE}(B^*, 2, N) = \text{MSE}(B^*, 1, N)$ predicts the crossover budget $B^*_{\text{pred}}$ where $J=2$ overtakes Plain CDR via an $11$-point cross-budget interpolation fit over $[20\text{k}, 300\text{k}]$: five budgets $\{20\text{k}, 30\text{k}, 100\text{k}, 200\text{k}, 300\text{k}\}$ at $N=1{,}000$, plus $\{30\text{k}, 100\text{k}\}$ across $N \in \{250, 500, 2000\}$. Section~\ref{sec:extensions} tests it on six interleaved/boundary budgets $\{15\text{k}, 40\text{k}, 50\text{k}, 75\text{k}, 150\text{k}, 400\text{k}\}$ at $N=1{,}000$ and under a low-budget ($B \le 40\text{k}$) extrapolation stress test.
+
+\subsection{Model-Selection Arms}
+All benchmarks share common random numbers (CRN) across maps. The six selection arms differ in how much data they reserve for tuning. Arm~A fixes selection-free baselines ($J=2, \lambda=10^{-3}$ for folded maps; $J=1$ with fixed $\lambda=10^{-3}$ in tables to match folded Arm~A, alongside ordinary least squares (OLS) $\lambda=0$ in text). Arm~B tunes $(S, J, \lambda)$ on an 80/20 validation split without refitting, while Arm~C tunes the same grid and then refits on all $\hat{S}$ samples. Arm~D uses 5-fold cross-validation (CV) with refitting; Arm~F uses exact Sherman-Morrison-Woodbury LOOCV with refitting. Arm~E is a non-deployable Oracle bound that sees ideal target labels post-hoc. We define Validation Tax as the RMSE gap above Arm~E ($B - E$ and $C - E$, positive when validation costs accuracy). Plain CDR's 2-parameter affine fit uses $S \ge 5$ to guarantee $\ge 3$ residual degrees of freedom even at $10\text{k}$ ($S=9$), whereas $J \ge 2$ folded maps enforce $S \ge \max(10, 2(J+1))$ so samples always at least double parameters. In Fig.~\ref{fig:plain_arms}(b), the $10\text{k}$ Arm~A ($J=2$) ZNE-CNOT marker intentionally shows the non-fallback low-DoF (inadmissible) $S=4$ diagnostic (\SimModeIArmATwoTenkZneRMSE{}) to illustrate the variance penalty of skipping admissibility, whereas Table~\ref{tab:phase3_mode_i} reports the admissible $J=1$ fallback (\SimModeIArmATwoTenkPlainRMSE{}). Algorithm~\ref{alg:training_validation} summarizes the deployable pipeline for Arms~C, D, and~F.
+
+\begin{algorithm}[!htbp]
+\caption{Deployable Budget-Aware CDR Protocol (Arms~C, D, F)}
+\label{alg:training_validation}
+\begin{algorithmic}[1]
+\Require Target circuit $C_{\text{target}}$, observable $O$, budget $B$, shots $N$, mode $\delta_{\text{target}} \in \{0, 1\}$, map $m$, grid $\Lambda$, selector $\mathcal{S} \in \{\text{80/20}, \text{5-fold CV}, \text{LOOCV}\}$.
+\Ensure Mitigated expectation $\hat{O}_{\text{mitigated}}$.
+\State Build candidate grid $\Theta_m$ with $S = \min(S_{\text{pool}}, \lfloor B / (K_m(J) N) \rfloor - \delta_{\text{target}})$, imposing $J=1$ and $S \ge 5$ for $m = \text{plain}$ and $S \ge \max(10, 2(J+1))$ for $J \ge 2$ (applied identically in simulation and primary hardware analyses).
+\If{$\Theta_m = \emptyset$} \State Fall back to $\Theta_m \gets \{ (\lfloor B / N \rfloor - \delta_{\text{target}}, 1, \lambda) \mid \lambda \in \Lambda \}$. \EndIf
+\State Sample $S_{\max}$ Clifford circuits, compute exact $y_{\text{ideal}, i}$, and record cached $N$-shot noisy expectations via CRN.
+\For{each $\theta = (S, J, \lambda) \in \Theta_m$}
+    \State Evaluate validation MAE using 80/20 split (Arm~C), 5-fold CV (Arm~D), or closed-form LOOCV residual $(y_i - \hat{y}_i)/(1 - h_{ii})$ (Arm~F).
+\EndFor
+\State Select $\hat{\theta} = \arg\min_{\theta \in \Theta_m} \text{MAE}_{\text{sel}}(\theta)$ and refit $\mathbf{w}_{\text{full}}$ on all $\hat{S}$ calibration samples via~\eqref{eq:ridge_solution}.
+\State Measure $C_{\text{target}}$ across $K_m(\hat{J})$ circuits and return $\mathrm{clip}(\mathbf{w}_{\text{full}}^T \mathbf{f}_{\text{target}}, -1, 1)$.
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Experimental Design and Statistical Protocol}
+The main simulator benchmark covers $\SimNumCircuits{}$ circuits $\times$ $\SimNumSeeds{}$ seeds ($\SimNumEvals{}$ runs per cell) at four budgets ($10\text{k}, 30\text{k}, 100\text{k}, 200\text{k}$). Across $79$ (mode, arm, method) combinations this produces $\SimTotalRuns{}$ logged rows. Table~\ref{tab:run_decomposition} reconciles those $79$ combinations with the $70$ uniform-sampler combinations ($140$ total with weighted sampling) in the standalone-insertion ablation CSV. At $B = 10\text{k}$, every folded map falls back to Plain CDR ($S = 9, J = 1$ under Mode~I); removing those duplicate fallback entries leaves $79 \times 3 \times 900 = 213{,}300$ distinct evaluations at $B \ge 30\text{k}$. With no external registration archive available, the benchmarks are fixed-schedule primary or descriptive studies. Simulation and primary hardware analyses both enforce the unified degrees-of-freedom (DoF) admissibility rule $S \ge \max(10, 2(J+1))$ for $J \ge 2$. A separate relaxed $S \ge 5$ hardware stress test and an $S \ge 4$ audit at $10\text{k}$ are reported alongside.
+
+\begin{table}[!htbp]
+\centering
+\caption{Experimental Combination Decomposition Comparing Main Simulator ($79$) and Ablation ($70$ Uniform / $140$ Total) Suites}
+\label{tab:run_decomposition}
+\renewcommand{\arraystretch}{1.05}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular}{l l r r}
+\toprule
+Dataset CSV & Accounting Mode & Arms $\times$ Methods Breakdown & Combos \\
+\midrule
+Main Simulator & Mode~I ($B_{\text{tot}}\le B$) & $7$ arms (A-$J2$, A-$J3$, B, C, D, F, E) $\times 4$ + Arm~A-OLS $\times 1$ & $29$ \\
+(\SimTotalRuns{} rows) & Mode~II (Parity) & $7$ arms $\times 7$ (Plain, $3$ folded, $3$ matched) + Arm~A-OLS $\times 1$ & $50$ \\
+\midrule
+Ablation CSV & Uniform Sampler & Mode~I ($5 \times 5 = 25$) + Mode~II ($5 \times 9 = 45$) & $70$ \\
+($560$ agg.\ rows) & Weighted Sampler & Mode~I ($5 \times 5 = 25$) + Mode~II ($5 \times 9 = 45$) & $70$ \\
+\bottomrule
+\end{tabular}%
+\end{table}
+
+RMSE is the primary metric; MAE is secondary. Two-stage hierarchical cluster bootstrapping ($B_{\text{boot}} = \SimBootReps{}$) supplies 95\% CIs. Hardware summary metrics, CIs, and inferential tests first average across the $30$ resampled seed pools within each circuit, so the $N_{\text{circ}} = 10$ independent circuits remain the strict unit of analysis. Paired two-sided Wilcoxon signed-rank tests~\cite{wilcoxon1945} use circuit-level differences ($\Delta_c = \text{RMSE}_c(\text{Folded}) - \text{RMSE}_c(\text{Plain})$), which gives an exact two-sided floor $2/2^{10} = 0.001953$ on primary $N=10$ hardware. Holm-Bonferroni correction~\cite{holm1979} is applied across non-degenerate comparisons where folded grids differ from Plain. In simulation the family size is $m = 9$ per mode and arm ($3$ budgets $B \ge 30\text{k} \times 3$ maps, excluding $10\text{k}$ fallbacks). On hardware, $m = 3$ under Mode~I Strict DoF ($30\text{k} \times 3$ maps), $m = 6$ under Mode~II Strict DoF ($20\text{k}$--$30\text{k}$, since $10\text{k}$ falls back identically to $J=1$ with matched $1{,}000$ target shots and $\Delta = 0.0000$), and $m = 9$ under the $S \ge 5$ stress test. Extended hardware suites with $N_{\text{circ}} < 10$ and the $N=5$ sequential hold-out are descriptive and carry no $p$-values.
+
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{Replication of the Fixed-Sample Baseline}
+
+Following Figure~1 of~\cite{perezguijarro2026}, we sweep $J \in [1, 15]$ at fixed $S=120$ on the 10-gate reference circuit (\mbox{$p_{\text{base}}=0.10$}, 5 seeds). Table~\ref{tab:basepaper_baseline} and Fig.~\ref{fig:basepaper_baseline}(a) show that under unified seeded CRN shot realizations all four maps match identically at $J=1$ (\ExpBpJOnePlain{}), Geometric CDR rises monotonically to \ExpBpJFifteenGeom{} at $J=15$ as $C^j$ alters the non-periodic target unitary, while ZNE-CNOT (\ExpBpJTwoZne{} at $J=2$ to \ExpBpJFifteenZne{} at $J=15$) and 1D Insertion (\ExpBpJTwoIns{} to \ExpBpJFifteenIns{}) stay within five-seed uncertainty of Plain. Table~\ref{tab:basepaper_baseline} exposes the $15\times$ shot imbalance: $1{,}800{,}000$ folded shots against $120{,}000$ for Plain. Fig.~\ref{fig:basepaper_baseline}(b) evaluates the identical seeded CRN cache under equal $B_m$ ($N=1{,}000$, matching Fig.~\ref{fig:basepaper_baseline}(a) identically at $B_m=120\text{k}$, \ExpEqCrnHundredTwentykPlain{}): single-circuit Oracle selection across $J\in[1,15]$ favors folded maps with zero validation tax, motivating the multi-circuit deployable evaluation in Section~\ref{sec:phase3_benchmark}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Fixed-Sample Baseline ($S=120$, 5 Seeds Mean $\pm$ SD) Exposing 15-Fold Calibration Shot Disparity}
+\label{tab:basepaper_baseline}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{10pt}
+\footnotesize
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}} r r cccc @{}}
+\toprule
+$J$ & $B_{\text{folded}}$ & Plain & Geom. & ZNE & 1D Ins. \\
+\midrule
+1  & 120,000   & \ExpBpJOnePlain{} & \ExpBpJOneGeom{} & \ExpBpJOneZne{} & \ExpBpJOneIns{} \\
+2  & 240,000   & \ExpBpJTwoPlain{} & \ExpBpJTwoGeom{} & \ExpBpJTwoZne{} & \ExpBpJTwoIns{} \\
+3  & 360,000   & \ExpBpJThreePlain{} & \ExpBpJThreeGeom{} & \ExpBpJThreeZne{} & \ExpBpJThreeIns{} \\
+5  & 600,000   & \ExpBpJFivePlain{} & \ExpBpJFiveGeom{} & \ExpBpJFiveZne{} & \ExpBpJFiveIns{} \\
+10 & 1,200,000 & \ExpBpJTenPlain{} & \ExpBpJTenGeom{} & \ExpBpJTenZne{} & \ExpBpJTenIns{} \\
+15 & 1,800,000 & \ExpBpJFifteenPlain{} & \ExpBpJFifteenGeom{} & \ExpBpJFifteenZne{} & \ExpBpJFifteenIns{} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{images/basepaper_baseline_comparison.pdf}
+\caption{Comparison between (a) fixed-sample protocol ($S=120$, $K_{\text{plain}}=1$, $K_{\text{folded}}=J$) inspired by Figure~1 of~\cite{perezguijarro2026} and (b) equal calibration shot budget ($B_m = S \cdot K_m(J) \cdot N$, $N=1{,}000$) on the 10-gate reference circuit (\mbox{$p_{\text{base}}=0.10$}, 5 seeds mean $\pm$ SD).}
+\label{fig:basepaper_baseline}
+\end{figure}
+
+\subsection{Simulator Benchmark under Equal Budgets}
+\label{sec:phase3_benchmark}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{images/figure_phase3_summary.pdf}
+\caption{Fixed-schedule simulator benchmark (\SimNumCircuits{} depth-30 circuits $\times$ \SimNumSeeds{} seeds, \SimNumEvals{} evaluations per cell, Arm~C 80/20 validation with full refit, 95\% cluster bootstrap CIs). Under Mode~I, Plain CDR is monotone and optimal or tied up to $100\text{k}$; under Mode~II, matched Plain CDR beats every folded map across all budgets ($p_{\text{Holm}} < 10^{-4}$).}
+\label{fig:phase3_summary}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{images/figure_plain_arms_m1_m2.pdf}
+\caption{Monotonicity of Plain CDR and impact of validation selection tax: (a) uncapped Plain CDR converges monotonically across all selection arms (Fixed Arm~A, No-Refit Arm~B, 80/20 Arm~C, 5-Fold Arm~D, LOOCV Arm~F, Oracle Arm~E); (b) selection-free ZNE-CNOT (Arm~A, $J=2$, plotting non-fallback $S=4$ \SimModeIArmATwoTenkZneRMSE{} at $10\text{k}$) crosses below Plain between $30\text{k}$ and $100\text{k}$, whereas autonomous selection across $J \in [1, 7]$ incurs a Validation Tax delaying ZNE-CNOT parity to $200\text{k}$.}
+\label{fig:plain_arms}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{Unified Equal-Budget Simulator Benchmark (Mode~I Strict Total-Shot Budget, Global Pooled RMS RMSE [95\% CI] and MAE, \SimNumCircuits{}$\times$\SimNumSeeds{} Evals; Arm~A Plain Uses Fixed $\lambda=10^{-3}$; $B=10\text{k}$ Fallback Row Uses Plain \SimModeIArmATwoTenkPlainRMSE{} While Fig.~\ref{fig:plain_arms}(b) Plots Non-Fallback $S=4$ Arm~A $J=2$ ZNE \SimModeIArmATwoTenkZneRMSE{})}
+\label{tab:phase3_mode_i}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{c l cc cc cc cc}
+\toprule
+$B$ & Method & Arm~C (80/20) RMSE & Arm~C MAE & Arm~D (5-Fold) RMSE & Arm~D MAE & Arm~F (LOOCV) RMSE & Arm~F MAE & Arm~A ($J=2$ / Fallback) & Arm~E Full (Equal-Grid) Oracle \\
+\midrule
+All & Unmitigated Raw Noisy & \SimUnmitPTenCI{} & \SimUnmitPTenMAE{} & \SimUnmitPTenCI{} & \SimUnmitPTenMAE{} & \SimUnmitPTenCI{} & \SimUnmitPTenMAE{} & \SimUnmitPTenRMSE{} & \SimUnmitPTenRMSE{} \\
+\midrule
+10,000 & All Maps (Plain $J=1$ Fallback) & \SimModeIArmCTenkPlainRMSECI{} & \SimModeIArmCTenkPlainMAE{} & \SimModeIArmDTenkPlainRMSECI{} & \SimModeIArmDTenkPlainMAE{} & \SimModeIArmFTenkPlainRMSECI{} & \SimModeIArmFTenkPlainMAE{} & \SimModeIArmATwoTenkPlainRMSE{} & \SimModeIArmETenkPlainRMSE{} (\SimOracleTenkPlainEqSix{}) \\
+\midrule
+\multirow{4}{*}{30,000}
+& Plain CDR        & \SimModeIArmCThirtykPlainRMSECI{} & \SimModeIArmCThirtykPlainMAE{} & \SimModeIArmDThirtykPlainRMSECI{} & \SimModeIArmDThirtykPlainMAE{} & \SimModeIArmFThirtykPlainRMSECI{} & \SimModeIArmFThirtykPlainMAE{} & \SimModeIArmATwoThirtykPlainRMSE{} & \SimModeIArmEThirtykPlainRMSE{} (\SimOracleThirtykPlainEqSix{}) \\
+& Geometric CDR    & \SimModeIArmCThirtykGeomRMSECI{}  & \SimModeIArmCThirtykGeomMAE{}  & \SimModeIArmDThirtykGeomRMSECI{}  & \SimModeIArmDThirtykGeomMAE{}  & \SimModeIArmFThirtykGeomRMSECI{}  & \SimModeIArmFThirtykGeomMAE{}  & \SimModeIArmATwoThirtykGeomRMSE{}  & \SimModeIArmEThirtykGeomRMSE{} (\SimOracleThirtykGeomEqSix{})  \\
+& ZNE-CNOT CDR     & \SimModeIArmCThirtykZneRMSECI{}   & \SimModeIArmCThirtykZneMAE{}   & \SimModeIArmDThirtykZneRMSECI{}   & \SimModeIArmDThirtykZneMAE{}   & \SimModeIArmFThirtykZneRMSECI{}   & \SimModeIArmFThirtykZneMAE{}   & \SimModeIArmATwoThirtykZneRMSE{}   & \SimModeIArmEThirtykZneRMSE{} (\SimOracleThirtykZneEqSix{})   \\
+& 1D Insertion CDR & \SimModeIArmCThirtykInsRMSECI{}   & \SimModeIArmCThirtykInsMAE{}   & \SimModeIArmDThirtykInsRMSECI{}   & \SimModeIArmDThirtykInsMAE{}   & \SimModeIArmFThirtykInsRMSECI{}   & \SimModeIArmFThirtykInsMAE{}   & \SimModeIArmATwoThirtykInsRMSE{}   & \SimModeIArmEThirtykInsRMSE{} (\SimOracleThirtykInsEqSix{})   \\
+\midrule
+\multirow{4}{*}{100,000}
+& Plain CDR        & \SimModeIArmCHundredkPlainRMSECI{} & \SimModeIArmCHundredkPlainMAE{} & \SimModeIArmDHundredkPlainRMSECI{} & \SimModeIArmDHundredkPlainMAE{} & \SimModeIArmFHundredkPlainRMSECI{} & \SimModeIArmFHundredkPlainMAE{} & \SimModeIArmATwoHundredkPlainRMSE{} & \SimModeIArmEHundredkPlainRMSE{} (\SimOracleHundredkPlainEqSix{}) \\
+& Geometric CDR    & \SimModeIArmCHundredkGeomRMSECI{}  & \SimModeIArmCHundredkGeomMAE{}  & \SimModeIArmDHundredkGeomRMSECI{}  & \SimModeIArmDHundredkGeomMAE{}  & \SimModeIArmFHundredkGeomRMSECI{}  & \SimModeIArmFHundredkGeomMAE{}  & \SimModeIArmATwoHundredkGeomRMSE{}  & \SimModeIArmEHundredkGeomRMSE{} (\SimOracleHundredkGeomEqSix{})  \\
+& ZNE-CNOT CDR     & \SimModeIArmCHundredkZneRMSECI{}   & \SimModeIArmCHundredkZneMAE{}   & \SimModeIArmDHundredkZneRMSECI{}   & \SimModeIArmDHundredkZneMAE{}   & \SimModeIArmFHundredkZneRMSECI{}   & \SimModeIArmFHundredkZneMAE{}   & \SimModeIArmATwoHundredkZneRMSE{}   & \SimModeIArmEHundredkZneRMSE{} (\SimOracleHundredkZneEqSix{})   \\
+& 1D Insertion CDR & \SimModeIArmCHundredkInsRMSECI{}   & \SimModeIArmCHundredkInsMAE{}   & \SimModeIArmDHundredkInsRMSECI{}   & \SimModeIArmDHundredkInsMAE{}   & \SimModeIArmFHundredkInsRMSECI{}   & \SimModeIArmFHundredkInsMAE{}   & \SimModeIArmATwoHundredkInsRMSE{}   & \SimModeIArmEHundredkInsRMSE{} (\SimOracleHundredkInsEqSix{})   \\
+\midrule
+\multirow{4}{*}{200,000}
+& Plain CDR        & \SimModeIArmCTwohundredkPlainRMSECI{} & \SimModeIArmCTwohundredkPlainMAE{} & \SimModeIArmDTwohundredkPlainRMSECI{} & \SimModeIArmDTwohundredkPlainMAE{} & \SimModeIArmFTwohundredkPlainRMSECI{} & \SimModeIArmFTwohundredkPlainMAE{} & \SimModeIArmATwoTwohundredkPlainRMSE{} & \SimModeIArmETwohundredkPlainRMSE{} (\SimOracleTwohundredkPlainEqSix{}) \\
+& Geometric CDR    & \SimModeIArmCTwohundredkGeomRMSECI{}  & \SimModeIArmCTwohundredkGeomMAE{}  & \SimModeIArmDTwohundredkGeomRMSECI{}  & \SimModeIArmDTwohundredkGeomMAE{}  & \SimModeIArmFTwohundredkGeomRMSECI{}  & \SimModeIArmFTwohundredkGeomMAE{}  & \SimModeIArmATwoTwohundredkGeomRMSE{}  & \SimModeIArmETwohundredkGeomRMSE{} (\SimOracleTwohundredkGeomEqSix{})  \\
+& ZNE-CNOT CDR     & \SimModeIArmCTwohundredkZneRMSECI{}   & \SimModeIArmCTwohundredkZneMAE{}   & \SimModeIArmDTwohundredkZneRMSECI{}   & \SimModeIArmDTwohundredkZneMAE{}   & \SimModeIArmFTwohundredkZneRMSECI{}   & \SimModeIArmFTwohundredkZneMAE{}   & \SimModeIArmATwoTwohundredkZneRMSE{}   & \SimModeIArmETwohundredkZneRMSE{} (\SimOracleTwohundredkZneEqSix{})   \\
+& 1D Insertion CDR & \SimModeIArmCTwohundredkInsRMSECI{}   & \SimModeIArmCTwohundredkInsMAE{}   & \SimModeIArmDTwohundredkInsRMSECI{}   & \SimModeIArmDTwohundredkInsMAE{}   & \SimModeIArmFTwohundredkInsRMSECI{}   & \SimModeIArmFTwohundredkInsMAE{}   & \SimModeIArmATwoTwohundredkInsRMSE{}   & \SimModeIArmETwohundredkInsRMSE{} (\SimOracleTwohundredkInsEqSix{})   \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Unified Equal-Budget Simulator Benchmark (Mode~II Target-Shot Parity vs.\ Matched Plain; $B=10\text{k}$ Shared Fallback Row)}
+\label{tab:phase3_mode_ii}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{c l cc cc cc}
+\toprule
+$B$ & Method Comparison & Arm~C Folded & Arm~C Matched Plain & Arm~D Folded & Arm~D Matched Plain & Arm~F (LOOCV) Folded & Arm~F Matched Plain \\
+\midrule
+All & Unmitigated Raw Noisy & \SimUnmitPTenCI{} & --- & \SimUnmitPTenRMSE{} & --- & \SimUnmitPTenRMSE{} & --- \\
+\midrule
+10,000 & All Maps vs.\ Plain ($J=1$ Fallback) & \SimModeIIArmCTenkZneRMSECI{} & \SimModeIIArmCTenkPlainMatchedZneRMSECI{} & \SimModeIIArmDTenkZneRMSE{} & \SimModeIIArmDTenkPlainMatchedZneRMSE{} & \SimModeIIArmFTenkZneRMSE{} & \SimModeIIArmFTenkPlainMatchedZneRMSE{} \\
+\midrule
+\multirow{3}{*}{30,000}
+& Geometric vs.\ Matched Plain    & \SimModeIIArmCThirtykGeomRMSECI{} & \SimModeIIArmCThirtykPlainMatchedGeomRMSECI{} & \SimModeIIArmDThirtykGeomRMSE{} & \SimModeIIArmDThirtykPlainMatchedGeomRMSE{} & \SimModeIIArmFThirtykGeomRMSE{} & \SimModeIIArmFThirtykPlainMatchedGeomRMSE{} \\
+& ZNE-CNOT vs.\ Matched Plain     & \SimModeIIArmCThirtykZneRMSECI{}  & \SimModeIIArmCThirtykPlainMatchedZneRMSECI{}  & \SimModeIIArmDThirtykZneRMSE{}  & \SimModeIIArmDThirtykPlainMatchedZneRMSE{}  & \SimModeIIArmFThirtykZneRMSE{}  & \SimModeIIArmFThirtykPlainMatchedZneRMSE{}  \\
+& 1D Insertion vs.\ Matched Plain & \SimModeIIArmCThirtykInsRMSECI{}  & \SimModeIIArmCThirtykPlainMatchedInsRMSECI{}  & \SimModeIIArmDThirtykInsRMSE{}  & \SimModeIIArmDThirtykPlainMatchedInsRMSE{}  & \SimModeIIArmFThirtykInsRMSE{}  & \SimModeIIArmFThirtykPlainMatchedInsRMSE{}  \\
+\midrule
+\multirow{3}{*}{100,000}
+& Geometric vs.\ Matched Plain    & \SimModeIIArmCHundredkGeomRMSECI{} & \SimModeIIArmCHundredkPlainMatchedGeomRMSECI{} & \SimModeIIArmDHundredkGeomRMSE{} & \SimModeIIArmDHundredkPlainMatchedGeomRMSE{} & \SimModeIIArmFHundredkGeomRMSE{} & \SimModeIIArmFHundredkPlainMatchedGeomRMSE{} \\
+& ZNE-CNOT vs.\ Matched Plain     & \SimModeIIArmCHundredkZneRMSECI{}  & \SimModeIIArmCHundredkPlainMatchedZneRMSECI{}  & \SimModeIIArmDHundredkZneRMSE{}  & \SimModeIIArmDHundredkPlainMatchedZneRMSE{}  & \SimModeIIArmFHundredkZneRMSE{}  & \SimModeIIArmFHundredkPlainMatchedZneRMSE{}  \\
+& 1D Insertion vs.\ Matched Plain & \SimModeIIArmCHundredkInsRMSECI{}  & \SimModeIIArmCHundredkPlainMatchedInsRMSECI{}  & \SimModeIIArmDHundredkInsRMSE{}  & \SimModeIIArmDHundredkPlainMatchedInsRMSE{}  & \SimModeIIArmFHundredkInsRMSE{}  & \SimModeIIArmFHundredkPlainMatchedInsRMSE{}  \\
+\midrule
+\multirow{3}{*}{200,000}
+& Geometric vs.\ Matched Plain    & \SimModeIIArmCTwohundredkGeomRMSECI{} & \SimModeIIArmCTwohundredkPlainMatchedGeomRMSECI{} & \SimModeIIArmDTwohundredkGeomRMSE{} & \SimModeIIArmDTwohundredkPlainMatchedGeomRMSE{} & \SimModeIIArmFTwohundredkGeomRMSE{} & \SimModeIIArmFTwohundredkPlainMatchedGeomRMSE{} \\
+& ZNE-CNOT vs.\ Matched Plain     & \SimModeIIArmCTwohundredkZneRMSECI{}  & \SimModeIIArmCTwohundredkPlainMatchedZneRMSECI{}  & \SimModeIIArmDTwohundredkZneRMSE{}  & \SimModeIIArmDTwohundredkPlainMatchedZneRMSE{}  & \SimModeIIArmFTwohundredkZneRMSE{}  & \SimModeIIArmFTwohundredkPlainMatchedZneRMSE{}  \\
+& 1D Insertion vs.\ Matched Plain & \SimModeIIArmCTwohundredkInsRMSECI{}  & \SimModeIIArmCTwohundredkPlainMatchedInsRMSECI{}  & \SimModeIIArmDTwohundredkInsRMSE{}  & \SimModeIIArmDTwohundredkPlainMatchedInsRMSE{}  & \SimModeIIArmFTwohundredkInsRMSE{}  & \SimModeIIArmFTwohundredkPlainMatchedInsRMSE{}  \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Simulator Paired Wilcoxon Tests (Mode~I Non-Degenerate $B \ge 30\text{k}$, Holm Family $m=9$ per Mode/Arm; $\Delta = \text{Mean Circuit }\Delta_{\text{RMSE}}$)}
+\label{tab:phase3_tests_mode_i}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{c l ccc cc}
+\toprule
+Budget & Map vs.\ Plain & Arm~C $\Delta$ & $p_{\text{Holm}}$ (C) & Arm~F $\Delta$ & $p_{\text{Holm}}$ (F) & Cohen's $d$ (F) \\
+\midrule
+30k  & Geometric    & \SimStatModeIArmCPrimaryThirtykGeomDelta{} & \SimStatModeIArmCPrimaryThirtykGeomPHolmNonDeg{} & \SimStatModeIArmFPrimaryThirtykGeomDelta{} & \SimStatModeIArmFPrimaryThirtykGeomPHolmNonDeg{} & \SimStatModeIArmFPrimaryThirtykGeomCohendThree{} \\
+30k  & ZNE-CNOT     & \SimStatModeIArmCPrimaryThirtykZneDelta{}  & \SimStatModeIArmCPrimaryThirtykZnePHolmNonDeg{}  & \SimStatModeIArmFPrimaryThirtykZneDelta{}  & \SimStatModeIArmFPrimaryThirtykZnePHolmNonDeg{}  & \SimStatModeIArmFPrimaryThirtykZneCohendThree{}  \\
+30k  & 1D Insertion & \SimStatModeIArmCPrimaryThirtykInsDelta{}  & \SimStatModeIArmCPrimaryThirtykInsPHolmNonDeg{}  & \SimStatModeIArmFPrimaryThirtykInsDelta{}  & \SimStatModeIArmFPrimaryThirtykInsPHolmNonDeg{}  & \SimStatModeIArmFPrimaryThirtykInsCohendThree{}  \\
+\midrule
+100k & Geometric    & \SimStatModeIArmCPrimaryHundredkGeomDelta{} & \SimStatModeIArmCPrimaryHundredkGeomPHolmNonDeg{} & \SimStatModeIArmFPrimaryHundredkGeomDelta{} & \SimStatModeIArmFPrimaryHundredkGeomPHolmNonDeg{} & \SimStatModeIArmFPrimaryHundredkGeomCohendThree{} \\
+100k & ZNE-CNOT     & \SimStatModeIArmCPrimaryHundredkZneDelta{}  & \SimStatModeIArmCPrimaryHundredkZnePHolmNonDeg{}  & \SimStatModeIArmFPrimaryHundredkZneDelta{}  & \SimStatModeIArmFPrimaryHundredkZnePHolmNonDeg{}  & \SimStatModeIArmFPrimaryHundredkZneCohendThree{}  \\
+100k & 1D Insertion & \SimStatModeIArmCPrimaryHundredkInsDelta{}  & \SimStatModeIArmCPrimaryHundredkInsPHolmNonDeg{}  & \SimStatModeIArmFPrimaryHundredkInsDelta{}  & \SimStatModeIArmFPrimaryHundredkInsPHolmNonDeg{}  & \SimStatModeIArmFPrimaryHundredkInsCohendThree{}  \\
+\midrule
+200k & Geometric    & \SimStatModeIArmCPrimaryTwohundredkGeomDelta{} & \SimStatModeIArmCPrimaryTwohundredkGeomPHolmNonDeg{} & \SimStatModeIArmFPrimaryTwohundredkGeomDelta{} & \SimStatModeIArmFPrimaryTwohundredkGeomPHolmNonDeg{} & \SimStatModeIArmFPrimaryTwohundredkGeomCohendThree{} \\
+200k & ZNE-CNOT     & \SimStatModeIArmCPrimaryTwohundredkZneDelta{}  & \SimStatModeIArmCPrimaryTwohundredkZnePHolmNonDeg{}  & \SimStatModeIArmFPrimaryTwohundredkZneDelta{}  & \SimStatModeIArmFPrimaryTwohundredkZnePHolmNonDeg{}  & \SimStatModeIArmFPrimaryTwohundredkZneCohendThree{}  \\
+200k & 1D Insertion & \SimStatModeIArmCPrimaryTwohundredkInsDelta{}  & \SimStatModeIArmCPrimaryTwohundredkInsPHolmNonDeg{}  & \SimStatModeIArmFPrimaryTwohundredkInsDelta{}  & \SimStatModeIArmFPrimaryTwohundredkInsPHolmNonDeg{}  & \SimStatModeIArmFPrimaryTwohundredkInsCohendThree{}  \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Simulation Oracle Grid Bias and Validation Tax Audit (Mode~I: Full Multi-$J$ Grid vs.\ Equal 6-Pt $J=2$ Grid vs.\ Nested Monotone Grid)}
+\label{tab:sim_oracle_tax}
+\renewcommand{\arraystretch}{1.05}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{c l ccc cc}
+\toprule
+$B$ & Map & Full Oracle & Equal-Grid Oracle & Nested Oracle & Tax ($C - E_{\text{full}}$) & Tax ($C - E_{\text{eq}}$) \\
+\midrule
+100k & Plain CDR    & \SimOracleHundredkPlainFull{} & \SimOracleHundredkPlainEqSix{} & \SimOracleHundredkPlainNested{} & \SimOracleHundredkPlainTaxCEFull{} & \SimOracleHundredkPlainTaxCEEqSix{} \\
+100k & ZNE-CNOT     & \SimOracleHundredkZneFull{}   & \SimOracleHundredkZneEqSix{}   & \SimOracleHundredkZneNested{}   & \SimOracleHundredkZneTaxCEFull{}   & \SimOracleHundredkZneTaxCEEqSix{}   \\
+100k & 1D Insertion & \SimOracleHundredkInsFull{}   & \SimOracleHundredkInsEqSix{}   & \SimOracleHundredkInsNested{}   & \SimOracleHundredkInsTaxCEFull{}   & \SimOracleHundredkInsTaxCEEqSix{}   \\
+\midrule
+200k & Plain CDR    & \SimOracleTwohundredkPlainFull{} & \SimOracleTwohundredkPlainEqSix{} & \SimOracleTwohundredkPlainNested{} & \SimOracleTwohundredkPlainTaxCEFull{} & \SimOracleTwohundredkPlainTaxCEEqSix{} \\
+200k & ZNE-CNOT     & \SimOracleTwohundredkZneFull{}   & \SimOracleTwohundredkZneEqSix{}   & \SimOracleTwohundredkZneNested{}   & \SimOracleTwohundredkZneTaxCEFull{}   & \SimOracleTwohundredkZneTaxCEEqSix{}   \\
+200k & 1D Insertion & \SimOracleTwohundredkInsFull{}   & \SimOracleTwohundredkInsEqSix{}   & \SimOracleTwohundredkInsNested{}   & \SimOracleTwohundredkInsTaxCEFull{}   & \SimOracleTwohundredkInsTaxCEEqSix{}   \\
+\bottomrule
+\end{tabular}%
+\end{table}
+
+With uncapped Plain CDR and degrees-of-freedom admissibility enforced, Tables~\ref{tab:phase3_mode_i}--\ref{tab:sim_oracle_tax} and Figs.~\ref{fig:phase3_summary}--\ref{fig:plain_arms} support four conclusions across the $213{,}300$ non-degenerate $B \ge 30\text{k}$ evaluations. Plain CDR converges monotonically in every deployable and fixed arm. Under Mode~I Arm~C, its RMSE falls from \SimModeIArmCTenkPlainRMSE{} ($10\text{k}$) to \SimModeIArmCThirtykPlainRMSE{} ($30\text{k}$), \SimModeIArmCHundredkPlainRMSE{} ($100\text{k}$), and \SimModeIArmCTwohundredkPlainRMSE{} ($200\text{k}$). Fixed-$\lambda$ (\SimModeIArmATwoTenkPlainRMSE{} to \SimModeIArmATwoTwohundredkPlainRMSE{}) and OLS Plain (\SimModeIArmAOlsTenkPlainRMSE{} to \SimModeIArmAOlsTwohundredkPlainRMSE{}) match identically past $30\text{k}$.
+
+The $10\text{k} \to 30\text{k}$ jump does not appear in the deployable arms. ZNE-CNOT decreases monotonically from \SimModeIArmCTenkZneRMSE{} to \SimModeIArmCThirtykZneRMSE{}, \SimModeIArmCHundredkZneRMSE{}, and \SimModeIArmCTwohundredkZneRMSE{} (Arm~C), and 1D Insertion follows \SimModeIArmCTenkInsRMSE{} to \SimModeIArmCTwohundredkInsRMSE{}. At $30\text{k}$ all three folded maps are significantly worse than Plain CDR (Arm~C $p_{\text{Holm}} \le \SimStatModeIArmCPrimaryThirtykZnePHolmNonDeg{}$). Geometric stays worse across $30\text{k}$--$200\text{k}$ ($p_{\text{Holm}} \le \SimStatModeIArmCPrimaryTwohundredkGeomPHolmNonDeg{}$ Arm~C; $\le \SimStatModeIArmFPrimaryTwohundredkGeomPHolmNonDeg{}$ Arm~F). At $200\text{k}$, ZNE-CNOT reaches statistical parity under Arm~C (\SimModeIArmCTwohundredkZneGlobalRMSE{} vs.\ \SimModeIArmCTwohundredkPlainGlobalRMSE{} global RMSE, $p_{\text{Holm}} = \SimStatModeIArmCPrimaryTwohundredkZnePHolmNonDeg{}$) and Arm~D ($p_{\text{Holm}} = \SimStatModeIArmDPrimaryTwohundredkZnePHolmNonDeg{}$), while exact LOOCV (Arm~F) yields a marginal statistically significant reduction ($p_{\text{Holm}} = \SimStatModeIArmFPrimaryTwohundredkZnePHolmNonDeg{}$, Table~\ref{tab:phase3_tests_mode_i}). Notice that Table~\ref{tab:phase3_mode_i} reports Global Pooled RMS RMSE across all $900$ evaluations (\SimModeIArmCTwohundredkZneGlobalRMSE{} vs.\ \SimModeIArmCTwohundredkPlainGlobalRMSE{} for Arm~C at $200\text{k}$), whereas Table~\ref{tab:phase3_tests_mode_i} pairs Mean Circuit RMSEs (\SimModeIArmCTwohundredkZneMeanCircRMSE{} vs.\ \SimModeIArmCTwohundredkPlainMeanCircRMSE{}, $\Delta = \SimStatModeIArmCPrimaryTwohundredkZneDelta{}$); heavy-tailed circuit variance flips the small pooled difference ($+0.0005$) relative to the circuit-mean sign ($-0.0052$; unrounded pooled difference $0.126125 - 0.125653 = +0.000472$, rounded to $+0.0005$). Appendix Table~\ref{tab:armA_j3} summarizes the selection-free $J=3$ baseline (Arm~A-$J3$, ZNE-CNOT \SimModeIArmAThreeTenkZneRMSE{} at $10\text{k}$, \SimModeIArmAThreeThirtykZneRMSE{} at $30\text{k}$, \SimModeIArmAThreeHundredkZneRMSE{} at $100\text{k}$, and \SimModeIArmAThreeTwohundredkZneRMSE{} at $200\text{k}$), which likewise trails Plain at $30\text{k}$ and improves on Plain by $100\text{k}$ (while Geometric still trails through $200\text{k}$).
+
+Table~\ref{tab:sim_oracle_tax} also exposes an Oracle grid-size bias. Full-grid Arm~E searches only $\SimLambdaGridCount{}$ $\lambda$ values for Plain at non-nested $S_{\max}(B)$, while folded maps search up to $42$ $(J, \lambda)$ pairs. Hindsight selection variance shrinks as $S_{\max}$ grows, so the Plain Oracle is non-monotone (\SimOracleTenkPlainFull{}, \SimOracleThirtykPlainFull{}, \SimOracleHundredkPlainFull{}, \SimOracleTwohundredkPlainFull{}), and the larger grid exaggerates folded capacity. Equalizing the grid to $\SimLambdaGridCount{}$ $\lambda$ values ($J=2$ vs.\ Plain $J=1$) raises ZNE Oracle at $100\text{k}$ from \SimOracleHundredkZneFull{} to \SimOracleHundredkZneEqSix{}. It also halves the ZNE Validation Tax ($C-E$) from \SimOracleHundredkZneTaxCEFull{} to \SimOracleHundredkZneTaxCEEqSix{} at $100\text{k}$, and from \SimOracleTwohundredkZneTaxCEFull{} to \SimOracleTwohundredkZneTaxCEEqSix{} at $200\text{k}$. A strictly nested subsample ladder restores Plain Oracle monotonicity (\SimOracleTenkPlainNested{} to \SimOracleTwohundredkPlainNested{}). Under Mode~II parity (Table~\ref{tab:phase3_mode_ii}), matched Plain outperforms every folded map across all $B \ge 30\text{k}$ ($p_{\text{Holm}} < 10^{-4}$).
+
+\subsection{Neyman Allocation and Crossover Validation}
+\label{sec:extensions}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{images/figure_m11_m3_extensions.pdf}
+\caption{Extended Monte Carlo simulation suites and crossover validation: (a) realistic lower gate error ($p_{\text{base}}=0.02$, $1-F_e=\SimNoisePZeroTwoInfidFe{}$, $n=3$); (b) $N$ vs.\ $S$ trade-off at $B=100\text{k}$ ($J_{\max}=3$ suite); (c) five-qubit primary-protocol check ($n=5$, $20\times 20$); (d) bias-variance fit of~\eqref{eq:m3_decomposition} on the $S_{\text{pool}}=400$ crossover suite ($15\text{k}$--$400\text{k}$), consistent with empirical $B^*_{\text{emp}} = \SimMThreeZneBStarEmp{}$ (95\% CI \SimMThreeZneBStarEmpCI{} for $J=2$ ZNE-CNOT).}
+\label{fig:m11_m3}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{Mode~III Neyman Allocation vs. Uniform Target Shots and Dual-Matched Plain CDR (Arm~C, $n=3$, $p_{\text{base}}=0.10$; Holm $m=9$ vs.\ $S, JN$)}
+\label{tab:mode_iii_neyman}
+\renewcommand{\arraystretch}{1.05}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{c l cccc cc}
+\toprule
+$B$ & Folded Map & Unif. & Neyman & Plain ($S, N$) & Plain ($S, JN$) & $p_{\text{raw}}$ & $p_{\text{Holm}}$ \\
+\midrule
+All & Unmitigated Raw Noisy & \SimUnmitPTenCI{} & --- & --- & --- & --- & --- \\
+\midrule
+\multirow{3}{*}{30k}
+& Geometric    & \SimModeIIIArmCThirtykGeomUnif{} & \SimModeIIIArmCThirtykGeomNeyman{} & \SimModeIIIArmCThirtykGeomPlainSN{} & \SimModeIIIArmCThirtykGeomPlainSJN{} & \SimModeIIIArmCThirtykGeomPNeymanVsSJN{} & \SimModeIIIArmCThirtykGeomPHolmVsSJN{} \\
+& ZNE-CNOT     & \SimModeIIIArmCThirtykZneUnif{}  & \SimModeIIIArmCThirtykZneNeyman{}  & \SimModeIIIArmCThirtykZnePlainSN{}  & \SimModeIIIArmCThirtykZnePlainSJN{}  & \SimModeIIIArmCThirtykZnePNeymanVsSJN{}  & \SimModeIIIArmCThirtykZnePHolmVsSJN{}  \\
+& 1D Insertion & \SimModeIIIArmCThirtykInsUnif{}  & \SimModeIIIArmCThirtykInsNeyman{}  & \SimModeIIIArmCThirtykInsPlainSN{}  & \SimModeIIIArmCThirtykInsPlainSJN{}  & \SimModeIIIArmCThirtykInsPNeymanVsSJN{}  & \SimModeIIIArmCThirtykInsPHolmVsSJN{}  \\
+\midrule
+\multirow{3}{*}{100k}
+& Geometric    & \SimModeIIIArmCHundredkGeomUnif{} & \SimModeIIIArmCHundredkGeomNeyman{} & \SimModeIIIArmCHundredkGeomPlainSN{} & \SimModeIIIArmCHundredkGeomPlainSJN{} & \SimModeIIIArmCHundredkGeomPNeymanVsSJN{} & \SimModeIIIArmCHundredkGeomPHolmVsSJN{} \\
+& ZNE-CNOT     & \SimModeIIIArmCHundredkZneUnif{}  & \SimModeIIIArmCHundredkZneNeyman{}  & \SimModeIIIArmCHundredkZnePlainSN{}  & \SimModeIIIArmCHundredkZnePlainSJN{}  & \SimModeIIIArmCHundredkZnePNeymanVsSJN{}  & \SimModeIIIArmCHundredkZnePHolmVsSJN{}  \\
+& 1D Insertion & \SimModeIIIArmCHundredkInsUnif{}  & \SimModeIIIArmCHundredkInsNeyman{}  & \SimModeIIIArmCHundredkInsPlainSN{}  & \SimModeIIIArmCHundredkInsPlainSJN{}  & \SimModeIIIArmCHundredkInsPNeymanVsSJN{}  & \SimModeIIIArmCHundredkInsPHolmVsSJN{}  \\
+\midrule
+\multirow{3}{*}{200k}
+& Geometric    & \SimModeIIIArmCTwohundredkGeomUnif{} & \SimModeIIIArmCTwohundredkGeomNeyman{} & \SimModeIIIArmCTwohundredkGeomPlainSN{} & \SimModeIIIArmCTwohundredkGeomPlainSJN{} & \SimModeIIIArmCTwohundredkGeomPNeymanVsSJN{} & \SimModeIIIArmCTwohundredkGeomPHolmVsSJN{} \\
+& ZNE-CNOT     & \SimModeIIIArmCTwohundredkZneUnif{}  & \SimModeIIIArmCTwohundredkZneNeyman{}  & \SimModeIIIArmCTwohundredkZnePlainSN{}  & \SimModeIIIArmCTwohundredkZnePlainSJN{}  & \SimModeIIIArmCTwohundredkZnePNeymanVsSJN{}  & \SimModeIIIArmCTwohundredkZnePHolmVsSJN{}  \\
+& 1D Insertion & \SimModeIIIArmCTwohundredkInsUnif{}  & \SimModeIIIArmCTwohundredkInsNeyman{}  & \SimModeIIIArmCTwohundredkInsPlainSN{}  & \SimModeIIIArmCTwohundredkInsPlainSJN{}  & \SimModeIIIArmCTwohundredkInsPNeymanVsSJN{}  & \SimModeIIIArmCTwohundredkInsPHolmVsSJN{}  \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+Table~\ref{tab:mode_iii_neyman} reports Mode~III accounting for $B \ge 30\text{k}$; at $10\text{k}$ all maps collapse to $J=1$. Spreading total target shots $\sum N_j = J N$ in proportion to $|w_j|$ lowers RMSE against uniform allocation for every folded map. At $200\text{k}$, ZNE-CNOT improves from \SimModeIIIArmCTwohundredkZneUnif{} to \SimModeIIIArmCTwohundredkZneNeyman{}, and 1D Insertion from \SimModeIIIArmCTwohundredkInsUnif{} to \SimModeIIIArmCTwohundredkInsNeyman{}. Neyman ZNE-CNOT also beats single-copy Plain with matched $S$ (\SimModeIIIArmCTwohundredkZnePlainSN{}). Once Plain matches both $S$ and total target shots $JN$, however, Plain stays significantly ahead (\SimModeIIIArmCTwohundredkZnePlainSJN{}, $p_{\text{raw}} = \SimModeIIIArmCTwohundredkZnePNeymanVsSJN{}$, $p_{\text{Holm}} = \SimModeIIIArmCTwohundredkZnePHolmVsSJN{}$ vs.\ ZNE-CNOT; \SimModeIIIArmCTwohundredkInsPlainSJN{}, $p_{\text{Holm}} = \SimModeIIIArmCTwohundredkInsPHolmVsSJN{}$ vs.\ 1D Insertion across $m=9$). Lower target-shot variance therefore accounts for much of the high-budget parity under Mode~I.
+
+Figure~\ref{fig:m11_m3}(d) fits~\eqref{eq:m3_decomposition} via $11$-point cross-budget interpolation over $B \in [20\text{k}, 300\text{k}]$ in an independent extended-budget suite ($S_{\text{pool}}=400$, $15\text{k}$--$400\text{k}$) against six interleaved/boundary $N=1{,}000$ budgets. Because target-shot noise amplifies weighted predictions via the regression slope, independent finite-shot draws between this extended suite (Plain \SimArmAReconcilExtPFourZeroZeroThirtykPlainClip{} / \SimArmAReconcilExtPFourZeroZeroHundredkPlainClip{} / \SimArmAReconcilExtPFourZeroZeroTwohundredkPlainClip{}, ZNE \SimArmAReconcilExtPFourZeroZeroThirtykZneClip{} / \SimArmAReconcilExtPFourZeroZeroHundredkZneClip{} / \SimArmAReconcilExtPFourZeroZeroTwohundredkZneClip{} at $30\text{k}/100\text{k}/200\text{k}$) and the primary $S_{\text{pool}}=200$ Table~\ref{tab:phase3_mode_i} Arm~A suite differ by $\sim 0.008$--$0.010$ while preserving identical ranking and crossing behavior. Against the six held-out budgets at $N=1{,}000$, all three model variants of~\eqref{eq:m3_decomposition} beat the constant-RMSE null (\SimMThreeZneConstRelPct{} to \SimMThreeZneModelIRelPct{} for ZNE-CNOT, \SimMThreeInsConstRelPct{} to \SimMThreeInsModelIRelPct{} for 1D Insertion, and Plain \SimMThreePlainConstRelPct{} to \SimMThreePlainModelIRelPct{} under Model~(i) $C_2 J/N$). Replacing $C_2 J/N$ with measured $\|\mathbf{w}_{1:J}\|^2/N$ (Model~ii) yields \SimMThreePlainModelIIRelPct{} (Plain), \SimMThreeZneModelIIRelPct{} (ZNE), and \SimMThreeInsModelIIRelPct{} (Insertion; \SimMThreeZneTwoPRelPct{} and \SimMThreeInsTwoPRelPct{} under variance-constrained $C_2=1$); adding the $C_3/N$ EIV attenuation term (Model~iii) lowers Plain error to \SimMThreePlainModelIIIRelPct{}, whereas collinearity between $\|\mathbf{w}_{1:J}\|^2/N$ and $1/N$ across nearly constant weight norms drives $C_2 \to 0$ on ZNE and Insertion so Model~(iii) reduces algebraically to Model~(i) at $J=2$ (\SimMThreeZneModelIIIRelPct{} ZNE, \SimMThreeInsModelIIIRelPct{} Insertion). An unconstrained 3-parameter power law ($a + b B^{-c}$) fitted directly to the 1D $N=1{,}000$ curve achieves lower 1D held-out error (\SimMThreePlainPowerLawRelPct{} Plain, \SimMThreeZnePowerLawRelPct{} ZNE-CNOT, and \SimMThreeInsPowerLawRelPct{} 1D Insertion) without predicting $N$-dependence, placing its crossover at $B^*_{\text{pow}} = \SimMThreeZneBStarPow{}$ (ZNE-CNOT) and \SimMThreeInsBStarPow{} (1D Insertion); we therefore interpret~\eqref{eq:m3_decomposition} as an interpretable cross-budget interpolation model that captures $N$-scaling and yields crossover estimates consistent with empirical CIs rather than a 1D predictive upgrade over power laws. Restricting~\eqref{eq:m3_decomposition} strictly to $B \le 40\text{k}$ makes $\mathrm{bias}^2(J)$ and $C_1 J/S$ non-identifiable, raising held-out $\ge 50\text{k}$ prediction error to \SimMThreeZneLowThreePRelPct{}--\SimMThreeZneLowTwoPRelPct{} on ZNE (\SimMThreeZneBStarLowThreeP{}--\SimMThreeZneBStarLowTwoP{} predicted crossing) and \SimMThreeInsLowThreePRelPct{}--\SimMThreeInsLowTwoPRelPct{} on Insertion (\SimMThreeInsBStarLowThreeP{}--\SimMThreeInsBStarLowTwoP{}), confirming that $15\text{k}$--$400\text{k}$ tests cross-budget interpolation rather than strict extrapolation.
+
+Two-stage cluster bootstrapping places the empirical selection-free ($J=2$) ZNE-CNOT crossover at $B^*_{\text{emp}} = \SimMThreeZneBStarEmp{}$ (95\% CI \SimMThreeZneBStarEmpCI{}, \SimMThreeZneBStarCensPct{} $>400\text{k}$). For 1D Insertion, $B^*_{\text{emp}} = \SimMThreeInsBStarEmp{}$ (95\% CI \SimMThreeInsBStarEmpCI{}, \SimMThreeInsBStarCensPct{} $>400\text{k}$). Analytical predictions ($B^*_{\text{pred, 2p}} = \SimMThreeZneBStarPredTwoP{}$ and $B^*_{\text{pred, 3p}} = \SimMThreeZneBStarPred{}$ for ZNE-CNOT) lie inside these intervals, and paired Arm~A tests confirm parity at $30\text{k}$ ($p_{\text{Holm}}=\SimArmATestZneThirtykPHolm{}$) followed by significant gains at $50\text{k}$--$200\text{k}$ ($p_{\text{Holm}}=\SimArmATestZneFiftykPHolm{}$ to \SimArmATestZneTwohundredkPHolm{}). Across the dense crossover extensions ($15\text{k}$--$200\text{k}$), ZNE-CNOT $B^*_{\text{emp}}$ shifts to \SimCrossNThreePZeroTwoZneBStarEmp{} (95\% CI \SimCrossNThreePZeroTwoZneBStarEmpCI{}) at $n=3, p_{\text{base}}=0.02$, \SimCrossNFivePTenZneBStarEmp{} (\SimCrossNFivePTenZneBStarEmpCI{}) at $n=5, p_{\text{base}}=0.10$, and \SimCrossNFivePZeroTwoZneBStarEmp{} (\SimCrossNFivePZeroTwoZneBStarEmpCI{}) at $n=5, p_{\text{base}}=0.02$ (with 1D Insertion crossing at \SimCrossNThreePZeroTwoInsBStarEmp{}, \SimCrossNFivePTenInsBStarEmp{}, and \SimCrossNFivePZeroTwoInsBStarEmp{}). Optimizing $(S^*, N_{\text{cal}}^*, N_{\text{target}}^*)$ under the deployable validation-MSE plus target-variance proxy rule (Table~\ref{tab:optimal_shot_split}, evaluated on an independent finite-shot RNG draw seed $+ 800{,}000$ over the same $S_{\text{pool}}=400$ Clifford pools, accounting for the $\sim 0.005$--$0.007$ baseline shift relative to the seed $+ 701{,}000$ crossover suite above) lowers Plain RMSE relative to fixed-$N=1{,}000$ from \SimPlainOptHundredkStdRMSE{} to \SimPlainOptHundredkCvRMSE{} at $100\text{k}$ ($p = \SimPlainOptHundredkPRaw{}$, mean $N_{\text{target}}=\SimPlainOptHundredkMeanNtgt{}$) and from \SimPlainOptTwohundredkStdRMSE{} to \SimPlainOptTwohundredkCvRMSE{} at $200\text{k}$ ($p = \SimPlainOptTwohundredkPRaw{}$, $N_{\text{target}}=\SimPlainOptTwohundredkMeanNtgt{}$; post-hoc oracle \SimPlainOptTwohundredkOracleRMSE{}). At $B=30\text{k}$, however, diverting shots into $N_{\text{target}}$ compresses calibration count $S$ too aggressively and degrades accuracy relative to fixed $N=1{,}000$ for both Plain (\SimPlainOptThirtykCvRMSE{} vs.\ \SimPlainOptThirtykStdRMSE{}, $+6.0\%$) and $J=2$ ZNE-CNOT (\SimZneOptThirtykZneCvRMSE{} vs.\ \SimZneOptThirtykZneStdRMSE{}, $+25.2\%$), so deployable split optimization pays off only at $B \ge 100\text{k}$. Plain's mean $N_{\text{target}}$ plateaus near $20.5\text{k}$ at both $100\text{k}$ and $200\text{k}$ because $N_{\text{target}} \le B/2$ unlocks the $32{,}000$ grid ceiling at both budgets, with \SimPlainOptHundredkPctGeSixteenk{} ($100\text{k}$, mode $32{,}000$ in \SimPlainOptHundredkCapCount{} evaluations) and \SimPlainOptTwohundredkPctGeSixteenk{} ($200\text{k}$, mode \SimPlainOptTwohundredkCapCount{}) selecting $N_{\text{target}} \ge 16{,}000$. Applying the identical deployable split rule symmetrically to selection-free $J=2$ ZNE-CNOT ($2S N_{\text{cal}} + 2N_{\text{target}} \le B$, $2N_{\text{target}} \le B/2$) likewise improves ZNE over fixed-$N=1{,}000$ beyond $30\text{k}$ (\SimZneOptHundredkZneStdRMSE{} $\to$ \SimZneOptHundredkZneCvRMSE{} at $100\text{k}$ and \SimZneOptTwohundredkZneStdRMSE{} $\to$ \SimZneOptTwohundredkZneCvRMSE{} at $200\text{k}$, $p_{\text{Holm}}=\SimZneOptTwohundredkPHolmZneVsStd{}$), yet optimal-split Plain retains a statistically significant edge over optimal-split ZNE at $30\text{k}$ (\SimZneOptThirtykPlainCvRMSE{} vs.\ \SimZneOptThirtykZneCvRMSE{}, $p_{\text{Holm}}=\SimZneOptThirtykPHolmZneVsPlain{}$) and $100\text{k}$ (\SimZneOptHundredkPlainCvRMSE{} vs.\ \SimZneOptHundredkZneCvRMSE{}, $p_{\text{Holm}}=\SimZneOptHundredkPHolmZneVsPlain{}$) and reaches parity at $200\text{k}$ (\SimZneOptTwohundredkPlainCvRMSE{} vs.\ \SimZneOptTwohundredkZneCvRMSE{}, $p_{\text{Holm}}=\SimZneOptTwohundredkPHolmZneVsPlain{}$).
+
+\begin{table}[!htbp]
+\centering
+\caption{Deployable Shot-Split Optimization vs.\ Fixed $N=1{,}000$ (Mode~I, $S_{\text{pool}}=400$ Ensemble, Independent Shot Seed $+800{,}000$; $p_{\text{Holm}}$ Compares ZNE-Opt vs.\ Plain-Opt; Opt Degrades at $30\text{k}$)}
+\label{tab:optimal_shot_split}
+\renewcommand{\arraystretch}{1.10}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{r c c c c c c c}
+\toprule
+$B$ & Plain Fixed & Plain Opt & Plain $\bar{N}_{\text{target}}$ & ZNE ($J=2$) Fixed & ZNE ($J=2$) Opt & ZNE $\bar{N}_{\text{target}}$ & $p_{\text{Holm}}$ \\
+\midrule
+30,000  & \SimPlainOptThirtykStdRMSE{}    & \SimPlainOptThirtykCvRMSE{}    & \SimPlainOptThirtykMeanNtgt{}    & \SimZneOptThirtykZneStdRMSE{}    & \SimZneOptThirtykZneCvRMSE{}    & \SimZneOptThirtykZneMeanNtgt{}    & \SimZneOptThirtykPHolmZneVsPlain{}    \\
+100,000 & \SimPlainOptHundredkStdRMSE{}   & \SimPlainOptHundredkCvRMSE{}   & \SimPlainOptHundredkMeanNtgt{}   & \SimZneOptHundredkZneStdRMSE{}   & \SimZneOptHundredkZneCvRMSE{}   & \SimZneOptHundredkZneMeanNtgt{}   & \SimZneOptHundredkPHolmZneVsPlain{}   \\
+200,000 & \SimPlainOptTwohundredkStdRMSE{} & \SimPlainOptTwohundredkCvRMSE{} & \SimPlainOptTwohundredkMeanNtgt{} & \SimZneOptTwohundredkZneStdRMSE{} & \SimZneOptTwohundredkZneCvRMSE{} & \SimZneOptTwohundredkZneMeanNtgt{} & \SimZneOptTwohundredkPHolmZneVsPlain{} \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Robustness checks in Figs.~\ref{fig:m11_m3}(a)--(c) compare against unmitigated noisy baselines (\SimUnmitPZeroTwoCI{} at $n=3, p_{\text{base}}=0.02$; \SimNFiveUnmitPTenCI{} at $n=5, p_{\text{base}}=0.10$; \SimNFiveUnmitPZeroTwoCI{} at $n=5, p_{\text{base}}=0.02$). At $p_{\text{base}}=0.02$, Plain leads at $30\text{k}$ (\SimPZeroTwoModeIArmCThirtykPlainRMSE{} vs.\ ZNE \SimPZeroTwoModeIArmCThirtykZneRMSE{}), while ZNE-CNOT leads at $200\text{k}$ Mode~I (\SimPZeroTwoModeIArmCTwohundredkZneRMSE{} vs.\ \SimPZeroTwoModeIArmCTwohundredkPlainRMSE{}, $p_{\text{raw}} = \SimPZeroTwoModeIArmCTwohundredkZnePRaw{}$), whereas Mode~II matched Plain retains the lowest error (\SimPZeroTwoModeIIArmCTwohundredkPlainMatchedZneRMSE{}). At $B=100\text{k}$ in the independent $J_{\max}=3$ $N$-sweep suite, folded maps peak near $N=1{,}000$ (\SimNSweepHundredkArmCNOneThousandInsRMSE{} 1D Insertion, \SimNSweepHundredkArmCNOneThousandZneRMSE{} ZNE) before $S$ compression degrades $N=2{,}000$, whereas Plain falls monotonically (\SimNSweepHundredkArmCNTwoFiftyPlainRMSE{} to \SimNSweepHundredkArmCNTwoThousandPlainRMSE{}). At $n=5$ qubits ($20 \times 20$), Mode~I ZNE-CNOT beats Plain at $200\text{k}$ under both $p_{\text{base}}=0.10$ (\SimNFivePTenModeIArmCTwohundredkZneRMSE{} vs.\ \SimNFivePTenModeIArmCTwohundredkPlainRMSE{}, $p_{\text{raw}} = \SimNFivePTenModeIArmCTwohundredkZnePRaw{}$) and $p_{\text{base}}=0.02$ (\SimNFivePZeroTwoModeIArmCTwohundredkZneRMSE{} vs.\ \SimNFivePZeroTwoModeIArmCTwohundredkPlainRMSE{}, $p_{\text{raw}} = \SimNFivePZeroTwoModeIArmCTwohundredkZnePRaw{}$).
+
+To test our hardware SPAM-confound hypothesis under \QpuBackend{}-matched noise ($20$ depth-30 $n=3$ circuits $\times 20$ seeds, two-qubit $r_{\text{avg}} = 0.0025$, $p_{\text{PL}} = 0.001564$), Table~\ref{tab:heron_calibrated_summary} summarizes readout-free vs.\ $1.703\%$ symmetric per-qubit readout error. Adding $1.703\%$ readout noise lifts raw RMSE from \HeronRoFreeArmCTenkUnmitCI{} to \HeronRoNoisyArmCTenkUnmitCI{}, magnifies Plain's fitted slope $\hat{w}_1$ at $200\text{k}$ from \HeronRoFreeArmATwoTwohundredkPlainMeanWOne{} to \HeronRoNoisyArmATwoTwohundredkPlainMeanWOne{} (\HeronPlainEmpSlopeRatio{}, matching theoretical $(1 - 2\epsilon_{\text{ro}})^{-3} =$~\HeronPlainTheoSlopeRatio{}), and elevates fixed-$N=1{,}000$ Plain RMSE from \HeronRoFreeArmATwoTwohundredkPlainRMSE{} to \HeronRoNoisyArmATwoTwohundredkPlainRMSE{}. Consequently, Plain stays ahead at $30\text{k}$, while selection-free Arm~A ZNE-CNOT's crossover shifts marginally from $35.5\text{k}$ to $30.6\text{k}$ within heavily overlapping 95\% CIs, and Arm~C ZNE-CNOT wins significantly at $200\text{k}$ ($p_{\text{Holm}}=\HeronRoNoisyArmCTwohundredkZnePHolmMSix{}$ within arm, \HeronRoNoisyArmCTwohundredkZnePHolmMTwelve{} across $m=12$) while $100\text{k}$ Arm~C sits at $p_{\text{Holm}}=\HeronRoNoisyArmCHundredkZnePHolmMSix{}$ ($m=6$) and \HeronRoNoisyArmCHundredkZnePHolmMTwelve{} ($m=12$). Crucially, this sweep evaluates Mode~I only (without a Mode~II matched-Plain control): under readout-free Heron noise, Plain CDR at $200\text{k}$ (\HeronRoFreeArmCTwohundredkPlainRMSE{}) equals the raw unmitigated baseline (\HeronRoFreeArmCTenkUnmitRMSE{}), which already sits at the $N=1{,}000$ binomial target shot-noise floor, so Mode~I ZNE-CNOT's lower RMSE (\HeronRoFreeArmATwoTwohundredkZneRMSE{} at fixed $J=2$; \HeronRoFreeArmCTwohundredkZneRMSE{} under Arm~C) reflects extra $JN$ target-shot averaging ($\sim 1/\sqrt{J}$) rather than gate-error elimination alone.
+
+\begin{table}[!htbp]
+\centering
+\caption{Heron-Calibrated Readout-Noise Check, Mode~I Only ($20\times 20$ Depth-30 Circuits, $r_{\text{avg}}=0.0025$; $p_{\text{Holm}}$ Given for $m=6$ Within Arm and $m=12$ Combined vs.\ Plain; Readout-Free Plain Sits at the $N=1{,}000$ Shot-Noise Floor)}
+\label{tab:heron_calibrated_summary}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l l c ccc cc}
+\toprule
+Condition (Raw RMSE) & Arm & Plain $\hat{w}_1$ ($200\text{k}$) & $30\text{k}$ Plain / ZNE & $100\text{k}$ Plain / ZNE & $200\text{k}$ Plain / ZNE & ZNE $B^*_{\text{emp}}$ [95\% CI] & $100\text{k}$ ZNE $p_{\text{Holm}}$ ($m=6$ / $12$) \\
+\midrule
+Readout-Free (\HeronRoFreeArmCTenkUnmitRMSE{}) & Arm~A ($J=2$) & \HeronRoFreeArmATwoTwohundredkPlainMeanWOne{} & \HeronRoFreeArmATwoThirtykPlainRMSE{} / \HeronRoFreeArmATwoThirtykZneRMSE{} & \HeronRoFreeArmATwoHundredkPlainRMSE{} / \HeronRoFreeArmATwoHundredkZneRMSE{} & \HeronRoFreeArmATwoTwohundredkPlainRMSE{} / \HeronRoFreeArmATwoTwohundredkZneRMSE{} & \HeronRoFreeZneBStarEmp{} \HeronRoFreeZneBStarCI{} & \HeronRoFreeArmATwoHundredkZnePHolmMSix{} / \HeronRoFreeArmATwoHundredkZnePHolmMTwelve{} \\
+Readout-Free (\HeronRoFreeArmCTenkUnmitRMSE{}) & Arm~C (80/20) & \HeronRoFreeArmCTwohundredkPlainMeanWOne{} & \HeronRoFreeArmCThirtykPlainRMSE{} / \HeronRoFreeArmCThirtykZneRMSE{} & \HeronRoFreeArmCHundredkPlainRMSE{} / \HeronRoFreeArmCHundredkZneRMSE{} & \HeronRoFreeArmCTwohundredkPlainRMSE{} / \HeronRoFreeArmCTwohundredkZneRMSE{} & --- & \HeronRoFreeArmCHundredkZnePHolmMSix{} / \HeronRoFreeArmCHundredkZnePHolmMTwelve{} \\
+Readout-Noisy $1.70\%$ (\HeronRoNoisyArmCTenkUnmitRMSE{}) & Arm~A ($J=2$) & \HeronRoNoisyArmATwoTwohundredkPlainMeanWOne{} & \HeronRoNoisyArmATwoThirtykPlainRMSE{} / \HeronRoNoisyArmATwoThirtykZneRMSE{} & \HeronRoNoisyArmATwoHundredkPlainRMSE{} / \HeronRoNoisyArmATwoHundredkZneRMSE{} & \HeronRoNoisyArmATwoTwohundredkPlainRMSE{} / \HeronRoNoisyArmATwoTwohundredkZneRMSE{} & \HeronRoNoisyZneBStarEmp{} \HeronRoNoisyZneBStarCI{} & \HeronRoNoisyArmATwoHundredkZnePHolmMSix{} / \HeronRoNoisyArmATwoHundredkZnePHolmMTwelve{} \\
+Readout-Noisy $1.70\%$ (\HeronRoNoisyArmCTenkUnmitRMSE{}) & Arm~C (80/20) & \HeronRoNoisyArmCTwohundredkPlainMeanWOne{} & \HeronRoNoisyArmCThirtykPlainRMSE{} / \HeronRoNoisyArmCThirtykZneRMSE{} & \HeronRoNoisyArmCHundredkPlainRMSE{} / \HeronRoNoisyArmCHundredkZneRMSE{} & \HeronRoNoisyArmCTwohundredkPlainRMSE{} / \HeronRoNoisyArmCTwohundredkZneRMSE{} & --- & \HeronRoNoisyArmCHundredkZnePHolmMSix{} / \HeronRoNoisyArmCHundredkZnePHolmMTwelve{} \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+\subsection{Ablation: Standalone Insertion and Folding Granularity}
+\label{sec:ablation_standalone}
+
+\begin{table}[!htbp]
+\centering
+\caption{Ablation Benchmark (\SimAblationCircuits{}$\times$\SimAblationSeeds{}, Mode~I Arm~C, Unified Uncapped Plain Baseline Matches Table~\ref{tab:phase3_mode_i}; Holm $m=12$ per Sampler; Uniform-Sampler $p_{\text{Holm}}$ Values for Standard Maps Appear in Table~\ref{tab:phase3_tests_mode_i})}
+\label{tab:ablation_standalone}
+\renewcommand{\arraystretch}{1.05}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{c l cc ccc}
+\toprule
+Budget $B$ & Method Variant & Uniform RMSE & $\Delta_{\text{RMSE}}$ (Unif.) & Weighted RMSE & $p_{\text{raw}}$ (Wgt.) & $p_{\text{Holm}}$ (Wgt.) \\
+\midrule
+All & Unmitigated Raw Noisy & \SimUnmitPTenCI{} & --- & \SimUnmitWgtPTenCI{} & --- & --- \\
+\midrule
+\multirow{5}{*}{30,000}
+& Plain CDR (Unified)      & \AblUnifModeIArmCThirtykPlainRMSE{}    & --- & \AblWgtModeIArmCThirtykPlainRMSE{}    & --- & --- \\
+& Partial ZNE-CNOT         & \AblUnifModeIArmCThirtykZnePartRMSE{}  & \AblUnifModeIArmCThirtykZnePartDelta{}  & \AblWgtModeIArmCThirtykZnePartRMSE{}  & \AblWgtModeIArmCThirtykZnePartPRaw{}  & \SimAblWgtModeIArmCThirtykZnePartPHolm{}  \\
+& Global ZNE-CNOT          & \AblUnifModeIArmCThirtykZneGlobRMSE{}  & \AblUnifModeIArmCThirtykZneGlobDelta{}  & \AblWgtModeIArmCThirtykZneGlobRMSE{}  & \AblWgtModeIArmCThirtykZneGlobPRaw{}  & \SimAblWgtModeIArmCThirtykZneGlobPHolm{}  \\
+& 1D Insertion             & \AblUnifModeIArmCThirtykInsRMSE{}      & \AblUnifModeIArmCThirtykInsDelta{}      & \AblWgtModeIArmCThirtykInsRMSE{}      & \AblWgtModeIArmCThirtykInsPRaw{}      & \SimAblWgtModeIArmCThirtykInsPHolm{}      \\
+& Standalone Insertion     & \AblUnifModeIArmCThirtykInsStandRMSE{} & \AblUnifModeIArmCThirtykInsStandDelta{} & \AblWgtModeIArmCThirtykInsStandRMSE{} & \AblWgtModeIArmCThirtykInsStandPRaw{} & \SimAblWgtModeIArmCThirtykInsStandPHolm{} \\
+\midrule
+\multirow{5}{*}{100,000}
+& Plain CDR (Unified)      & \AblUnifModeIArmCHundredkPlainRMSE{}    & --- & \AblWgtModeIArmCHundredkPlainRMSE{}    & --- & --- \\
+& Partial ZNE-CNOT         & \AblUnifModeIArmCHundredkZnePartRMSE{}  & \AblUnifModeIArmCHundredkZnePartDelta{}  & \AblWgtModeIArmCHundredkZnePartRMSE{}  & \AblWgtModeIArmCHundredkZnePartPRaw{}  & \SimAblWgtModeIArmCHundredkZnePartPHolm{}  \\
+& Global ZNE-CNOT          & \AblUnifModeIArmCHundredkZneGlobRMSE{}  & \AblUnifModeIArmCHundredkZneGlobDelta{}  & \AblWgtModeIArmCHundredkZneGlobRMSE{}  & \AblWgtModeIArmCHundredkZneGlobPRaw{}  & \SimAblWgtModeIArmCHundredkZneGlobPHolm{}  \\
+& 1D Insertion             & \AblUnifModeIArmCHundredkInsRMSE{}      & \AblUnifModeIArmCHundredkInsDelta{}      & \AblWgtModeIArmCHundredkInsRMSE{}      & \AblWgtModeIArmCHundredkInsPRaw{}      & \SimAblWgtModeIArmCHundredkInsPHolm{}      \\
+& Standalone Insertion     & \AblUnifModeIArmCHundredkInsStandRMSE{} & \AblUnifModeIArmCHundredkInsStandDelta{} & \AblWgtModeIArmCHundredkInsStandRMSE{} & \AblWgtModeIArmCHundredkInsStandPRaw{} & \SimAblWgtModeIArmCHundredkInsStandPHolm{} \\
+\midrule
+\multirow{5}{*}{200,000}
+& Plain CDR (Unified)      & \AblUnifModeIArmCTwohundredkPlainRMSE{}    & --- & \AblWgtModeIArmCTwohundredkPlainRMSE{}    & --- & --- \\
+& Partial ZNE-CNOT         & \AblUnifModeIArmCTwohundredkZnePartRMSE{}  & \AblUnifModeIArmCTwohundredkZnePartDelta{}  & \AblWgtModeIArmCTwohundredkZnePartRMSE{}  & \AblWgtModeIArmCTwohundredkZnePartPRaw{}  & \SimAblWgtModeIArmCTwohundredkZnePartPHolm{}  \\
+& Global ZNE-CNOT          & \AblUnifModeIArmCTwohundredkZneGlobRMSE{}  & \AblUnifModeIArmCTwohundredkZneGlobDelta{}  & \AblWgtModeIArmCTwohundredkZneGlobRMSE{}  & \AblWgtModeIArmCTwohundredkZneGlobPRaw{}  & \SimAblWgtModeIArmCTwohundredkZneGlobPHolm{}  \\
+& 1D Insertion             & \AblUnifModeIArmCTwohundredkInsRMSE{}      & \AblUnifModeIArmCTwohundredkInsDelta{}      & \AblWgtModeIArmCTwohundredkInsRMSE{}      & \AblWgtModeIArmCTwohundredkInsPRaw{}      & \SimAblWgtModeIArmCTwohundredkInsPHolm{}      \\
+& Standalone Insertion     & \AblUnifModeIArmCTwohundredkInsStandRMSE{} & \AblUnifModeIArmCTwohundredkInsStandDelta{} & \AblWgtModeIArmCTwohundredkInsStandRMSE{} & \AblWgtModeIArmCTwohundredkInsStandPRaw{} & \SimAblWgtModeIArmCTwohundredkInsStandPHolm{} \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+Table~\ref{tab:ablation_standalone} shares the uncapped Plain CDR baseline of Table~\ref{tab:phase3_mode_i} (\SimModeIArmCThirtykPlainRMSE{} at $30\text{k}$ to \SimModeIArmCTwohundredkPlainRMSE{} at $200\text{k}$, vs.\ unmitigated \SimUnmitPTenRMSE{} uniform and \SimUnmitWgtPTenRMSE{} weighted). Partial CNOT folding beats global CNOT folding at every high budget (\AblUnifModeIArmCHundredkZnePartRMSE{} vs. \AblUnifModeIArmCHundredkZneGlobRMSE{} at $100\text{k}$), which points to better conditioning of the linear extrapolation when noise is scaled in finer steps. Standalone $R_X(\pi/8)$ insertion tracks 1D insertion closely under uniform sampling and reaches statistical parity with Plain under channel-weighted Clifford sampling at $B = 200\text{k}$ once multiplicity is accounted for (\AblWgtModeIArmCTwohundredkInsStandRMSE{} vs. Plain \AblWgtModeIArmCTwohundredkPlainRMSE{}, unadjusted $p_{\text{raw}} = \AblWgtModeIArmCTwohundredkInsStandPRaw{}$, non-significant $p_{\text{Holm}} = \SimAblWgtModeIArmCTwohundredkInsStandPHolm{}$ across the $m=12$ weighted Mode~I family).
+
+\subsection{Hardware Validation on IBM Heron}
+\label{sec:qpu_validation}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{images/figure_qpu_marrakesh.pdf}
+\caption{Physical hardware validation on IBM \QpuBackend{} (\QpuNumCircuits{} depth-30 circuits, circuit-level 95\% bootstrap CIs, $S \ge 5$ stress view). Under unified Strict DoF ($S \ge \max(10, 2(J+1))$), $20\text{k}$ Mode~I falls back to Plain; admitting $S=9$ at $20\text{k}$ (relaxed $S \ge 5$ stress test) triggers folded-map error spikes.}
+\label{fig:qpu_marrakesh}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{Primary \QpuBackend{} Benchmark (Global Pooled RMS RMSE [95\% CI] Across $N=10$ Circuits: Unified Strict DoF Primary vs.\ Relaxed $S \ge 5$ Stress Test)}
+\label{tab:qpu_confirmatory}
+\renewcommand{\arraystretch}{1.10}
+\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l c l cc cc c}
+\toprule
+Rule / Mode & $B$ & Feature Map & Arm~C (80/20) RMSE [CI] & Arm~D (5-Fold) RMSE [CI] & Arm~F (LOOCV) RMSE [CI] & Arm~A ($J=2$ / Fallback) & Unique / Kish eff. ($/30$) \\
+\midrule
+\multirow{7}{*}{Mode~I (Strict DoF)}
+& 10k & Unmitigated                 & \QpuModeIDofStrictTenkUnmitArmCRMSECI{} & \QpuModeIDofStrictTenkUnmitArmDRMSECI{} & \QpuModeIDofStrictTenkUnmitArmFRMSECI{} & \QpuModeIDofStrictTenkUnmitArmATwoRMSE{} & --- \\
+& 20k & Unmitigated                 & \QpuModeIDofStrictTwentykUnmitArmCRMSECI{} & \QpuModeIDofStrictTwentykUnmitArmDRMSECI{} & \QpuModeIDofStrictTwentykUnmitArmFRMSECI{} & \QpuModeIDofStrictTwentykUnmitArmATwoRMSE{} & --- \\
+& 30k & Unmitigated                 & \QpuModeIDofStrictThirtykUnmitArmCRMSECI{} & \QpuModeIDofStrictThirtykUnmitArmDRMSECI{} & \QpuModeIDofStrictThirtykUnmitArmFRMSECI{} & \QpuModeIDofStrictThirtykUnmitArmATwoRMSE{} & --- \\
+\cmidrule{2-8}
+& 10k & All Maps (Plain fallback)   & \QpuModeIDofStrictTenkPlainArmCRMSECI{} & \QpuModeIDofStrictTenkPlainArmDRMSECI{} & \QpuModeIDofStrictTenkPlainArmFRMSECI{} & \QpuModeIDofStrictTenkPlainArmATwoRMSE{} (Fallback $J=1$) & \QpuEffDofStrictModeITenkPlainUniq{}/\QpuEffDofStrictModeITenkPlainKish{} \\
+& 20k & All Maps (Plain fallback)   & \QpuModeIDofStrictTwentykPlainArmCRMSECI{} & \QpuModeIDofStrictTwentykPlainArmDRMSECI{} & \QpuModeIDofStrictTwentykPlainArmFRMSECI{} & \QpuModeIDofStrictTwentykPlainArmATwoRMSE{} (Fallback $J=1$) & \QpuEffDofStrictModeITwentykPlainUniq{}/\QpuEffDofStrictModeITwentykPlainKish{} \\
+\cmidrule{2-8}
+& 30k & Plain CDR                   & \QpuModeIDofStrictThirtykPlainArmCRMSECI{} & \QpuModeIDofStrictThirtykPlainArmDRMSECI{} & \QpuModeIDofStrictThirtykPlainArmFRMSECI{} & \QpuModeIDofStrictThirtykPlainArmATwoRMSE{} ($J=1$) & \QpuEffDofStrictModeIThirtykPlainUniq{}/\QpuEffDofStrictModeIThirtykPlainKish{} \\
+& 30k & ZNE-CNOT CDR                & \QpuModeIDofStrictThirtykZneArmCRMSECI{}   & \QpuModeIDofStrictThirtykZneArmDRMSECI{}   & \QpuModeIDofStrictThirtykZneArmFRMSECI{}   & \QpuModeIDofStrictThirtykZneArmATwoRMSE{}   & \QpuEffDofStrictModeIThirtykZneUniq{}/\QpuEffDofStrictModeIThirtykZneKish{} \\
+& 30k & Geometric CDR               & \QpuModeIDofStrictThirtykGeomArmCRMSECI{}  & \QpuModeIDofStrictThirtykGeomArmDRMSECI{}  & \QpuModeIDofStrictThirtykGeomArmFRMSECI{}  & \QpuModeIDofStrictThirtykGeomArmATwoRMSE{}  & \QpuEffDofStrictModeIThirtykGeomUniq{}/\QpuEffDofStrictModeIThirtykGeomKish{} \\
+& 30k & 1D Insertion CDR            & \QpuModeIDofStrictThirtykInsArmCRMSECI{}   & \QpuModeIDofStrictThirtykInsArmDRMSECI{}   & \QpuModeIDofStrictThirtykInsArmFRMSECI{}   & \QpuModeIDofStrictThirtykInsArmATwoRMSE{}   & \QpuEffDofStrictModeIThirtykInsUniq{}/\QpuEffDofStrictModeIThirtykInsKish{} \\
+\midrule
+\multirow{3}{*}{Mode~I ($S \ge 5$ Stress)}
+& 20k & ZNE-CNOT ($S=9$)            & \QpuModeISFiveTwentykZneArmCRMSE{}  & \QpuModeISFiveTwentykZneArmDRMSE{}  & \QpuModeISFiveTwentykZneArmFRMSE{}  & \QpuModeISFiveTwentykZneArmATwoRMSE{}  & \QpuEffModeITwentykZneUniq{}/\QpuEffModeITwentykZneKish{} \\
+& 20k & Geometric ($S=9$)           & \QpuModeISFiveTwentykGeomArmCRMSE{} & \QpuModeISFiveTwentykGeomArmDRMSE{} & \QpuModeISFiveTwentykGeomArmFRMSE{} & \QpuModeISFiveTwentykGeomArmATwoRMSE{} & \QpuEffModeITwentykGeomUniq{}/\QpuEffModeITwentykGeomKish{} \\
+& 20k & 1D Insertion ($S=9$)        & \QpuModeISFiveTwentykInsArmCRMSE{}  & \QpuModeISFiveTwentykInsArmDRMSE{}  & \QpuModeISFiveTwentykInsArmFRMSE{}  & \QpuModeISFiveTwentykInsArmATwoRMSE{}  & \QpuEffModeITwentykInsUniq{}/\QpuEffModeITwentykInsKish{} \\
+\midrule
+\multirow{3}{*}{Mode~I ($S \ge 5$ Stress)}
+& 30k & ZNE-CNOT ($J\le 3$)         & \QpuModeISFiveThirtykZneArmCRMSE{}  & \QpuModeISFiveThirtykZneArmDRMSE{}  & \QpuModeISFiveThirtykZneArmFRMSE{}  & \QpuModeISFiveThirtykZneArmATwoRMSE{}  & \QpuEffModeIThirtykZneUniq{}/\QpuEffModeIThirtykZneKish{} \\
+& 30k & Geometric ($J\le 3$)        & \QpuModeISFiveThirtykGeomArmCRMSE{} & \QpuModeISFiveThirtykGeomArmDRMSE{} & \QpuModeISFiveThirtykGeomArmFRMSE{} & \QpuModeISFiveThirtykGeomArmATwoRMSE{} & \QpuEffModeIThirtykGeomUniq{}/\QpuEffModeIThirtykGeomKish{} \\
+& 30k & 1D Insertion ($J\le 3$)     & \QpuModeISFiveThirtykInsArmCRMSE{}  & \QpuModeISFiveThirtykInsArmDRMSE{}  & \QpuModeISFiveThirtykInsArmFRMSE{}  & \QpuModeISFiveThirtykInsArmATwoRMSE{}  & \QpuEffModeIThirtykInsUniq{}/\QpuEffModeIThirtykInsKish{} \\
+\midrule
+\multirow{3}{*}{Mode~I ($S \ge 4$ Audit)}
+& 10k & ZNE-CNOT                    & \QpuModeISFourTenkZneArmCRMSE{}     & \QpuModeISFourTenkZneArmDRMSE{}     & \QpuModeISFourTenkZneArmFRMSE{}     & --- & --- \\
+& 10k & Geometric                   & \QpuModeISFourTenkGeomArmCRMSE{}    & \QpuModeISFourTenkGeomArmDRMSE{}    & \QpuModeISFourTenkGeomArmFRMSE{}    & --- & --- \\
+& 10k & 1D Insertion                & \QpuModeISFourTenkInsArmCRMSE{}     & \QpuModeISFourTenkInsArmDRMSE{}     & \QpuModeISFourTenkInsArmFRMSE{}     & --- & --- \\
+\midrule
+\multirow{4}{*}{Mode~II (Strict DoF)}
+& 30k & Plain (matched)             & \QpuModeIIDofStrictThirtykPlainMatchedArmCRMSECI{} & \QpuModeIIDofStrictThirtykPlainMatchedArmDRMSECI{} & \QpuModeIIDofStrictThirtykPlainMatchedArmFRMSECI{} & \QpuModeIIDofStrictThirtykPlainMatchedArmATwoRMSE{} ($J=1$) & \QpuEffDofStrictModeIIThirtykPlainMatchedUniq{}/\QpuEffDofStrictModeIIThirtykPlainMatchedKish{} \\
+& 30k & ZNE-CNOT CDR                & \QpuModeIIDofStrictThirtykZneArmCRMSECI{}          & \QpuModeIIDofStrictThirtykZneArmDRMSECI{}          & \QpuModeIIDofStrictThirtykZneArmFRMSECI{}          & \QpuModeIIDofStrictThirtykZneArmATwoRMSE{}          & \QpuEffDofStrictModeIIThirtykZneUniq{}/\QpuEffDofStrictModeIIThirtykZneKish{}          \\
+& 30k & Geometric CDR               & \QpuModeIIDofStrictThirtykGeomArmCRMSECI{}         & \QpuModeIIDofStrictThirtykGeomArmDRMSECI{}         & \QpuModeIIDofStrictThirtykGeomArmFRMSECI{}         & \QpuModeIIDofStrictThirtykGeomArmATwoRMSE{}         & \QpuEffDofStrictModeIIThirtykGeomUniq{}/\QpuEffDofStrictModeIIThirtykGeomKish{}         \\
+& 30k & 1D Insertion                & \QpuModeIIDofStrictThirtykInsArmCRMSECI{}          & \QpuModeIIDofStrictThirtykInsArmDRMSECI{}          & \QpuModeIIDofStrictThirtykInsArmFRMSECI{}          & \QpuModeIIDofStrictThirtykInsArmATwoRMSE{}          & \QpuEffDofStrictModeIIThirtykInsUniq{}/\QpuEffDofStrictModeIIThirtykInsKish{}          \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Primary \QpuBackend{} ($N=10$) Paired Wilcoxon Tests ($\Delta$ = Mean Circuit $\Delta_{\text{RMSE}}$): Mitigated vs.\ Raw ($m=3$ Budgets) and Folded vs.\ Plain ($m=3$ Mode~I / $m=6$ Mode~II Strict DoF; $m=9$ $S \ge 5$ Stress; Arm~F ZNE vs.\ Raw $p_{\text{Holm}}=0.14648$ reflects step-down monotonicity $3 \times 50/1024 = 0.146484$)}
+\label{tab:qpu_holm}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l c l cc cc}
+\toprule
+Rule / Mode & $B$ & Comparison & Arm~C $\Delta$ & $p_{\text{raw}}$ / $p_{\text{Holm}}$ (C) & Arm~F $\Delta$ & $p_{\text{Holm}}$ (F) \\
+\midrule
+Strict DoF I & 30k & Plain vs.\ Unmitigated & \QpuVsUnmitDofStrictModeIArmCThirtykPlainDelta{} & \QpuVsUnmitDofStrictModeIArmCThirtykPlainPRaw{} / \QpuVsUnmitDofStrictModeIArmCThirtykPlainPHolmMThree{} & \QpuVsUnmitDofStrictModeIArmFThirtykPlainDelta{} & \QpuVsUnmitDofStrictModeIArmFThirtykPlainPHolmMThree{} \\
+Strict DoF I & 30k & ZNE vs.\ Unmitigated   & \QpuVsUnmitDofStrictModeIArmCThirtykZneDelta{}   & \QpuVsUnmitDofStrictModeIArmCThirtykZnePRaw{}   / \QpuVsUnmitDofStrictModeIArmCThirtykZnePHolmMThree{}   & \QpuVsUnmitDofStrictModeIArmFThirtykZneDelta{}   & \QpuVsUnmitDofStrictModeIArmFThirtykZnePHolmMThree{}   \\
+Strict DoF II & 30k & Plain vs.\ Unmitigated & \QpuVsUnmitDofStrictModeIIArmCThirtykPlainDelta{} & \QpuVsUnmitDofStrictModeIIArmCThirtykPlainPRaw{} / \QpuVsUnmitDofStrictModeIIArmCThirtykPlainPHolmMThree{} & \QpuVsUnmitDofStrictModeIIArmFThirtykPlainDelta{} & \QpuVsUnmitDofStrictModeIIArmFThirtykPlainPHolmMThree{} \\
+\midrule
+Strict DoF I & 30k & Geom vs.\ Plain & \QpuStatModeIDofStrictArmCThirtykGeomDeltaRMSE{} & \QpuStatModeIDofStrictArmCThirtykGeomPRawRMSE{} / \QpuStatModeIDofStrictArmCThirtykGeomPHolmNonDegRMSE{} & \QpuStatModeIDofStrictArmFThirtykGeomDeltaRMSE{} & \QpuStatModeIDofStrictArmFThirtykGeomPHolmNonDegRMSE{} \\
+Strict DoF I & 30k & ZNE vs.\ Plain  & \QpuStatModeIDofStrictArmCThirtykZneDeltaRMSE{}  & \QpuStatModeIDofStrictArmCThirtykZnePRawRMSE{}  / \QpuStatModeIDofStrictArmCThirtykZnePHolmNonDegRMSE{}  & \QpuStatModeIDofStrictArmFThirtykZneDeltaRMSE{}  & \QpuStatModeIDofStrictArmFThirtykZnePHolmNonDegRMSE{}  \\
+Strict DoF I & 30k & Ins vs.\ Plain  & \QpuStatModeIDofStrictArmCThirtykInsDeltaRMSE{}  & \QpuStatModeIDofStrictArmCThirtykInsPRawRMSE{}  / \QpuStatModeIDofStrictArmCThirtykInsPHolmNonDegRMSE{}  & \QpuStatModeIDofStrictArmFThirtykInsDeltaRMSE{}  & \QpuStatModeIDofStrictArmFThirtykInsPHolmNonDegRMSE{}  \\
+\midrule
+$S \ge 5$ Stress I & 20k & Geom / ZNE ($S=9$) & \QpuStatModeISFiveArmCTwentykGeomDeltaRMSE{} / \QpuStatModeISFiveArmCTwentykZneDeltaRMSE{} & \QpuStatModeISFiveArmCTwentykGeomPRawRMSE{} / \QpuStatModeISFiveArmCTwentykGeomPHolmRMSE{} & \QpuStatModeISFiveArmFTwentykZneDeltaRMSE{} & \QpuStatModeISFiveArmFTwentykZnePHolmRMSE{} \\
+\midrule
+Strict DoF II & 30k & Geom vs.\ Matched & \QpuStatModeIIDofStrictArmCThirtykGeomDeltaRMSE{} & \QpuStatModeIIDofStrictArmCThirtykGeomPRawRMSE{} / \QpuStatModeIIDofStrictArmCThirtykGeomPHolmNonDegRMSE{} & \QpuStatModeIIDofStrictArmFThirtykGeomDeltaRMSE{} & \QpuStatModeIIDofStrictArmFThirtykGeomPHolmNonDegRMSE{} \\
+Strict DoF II & 30k & ZNE vs.\ Matched  & \QpuStatModeIIDofStrictArmCThirtykZneDeltaRMSE{}  & \QpuStatModeIIDofStrictArmCThirtykZnePRawRMSE{}  / \QpuStatModeIIDofStrictArmCThirtykZnePHolmNonDegRMSE{}  & \QpuStatModeIIDofStrictArmFThirtykZneDeltaRMSE{}  & \QpuStatModeIIDofStrictArmFThirtykZnePHolmNonDegRMSE{}  \\
+Strict DoF II & 30k & Ins vs.\ Matched  & \QpuStatModeIIDofStrictArmCThirtykInsDeltaRMSE{}  & \QpuStatModeIIDofStrictArmCThirtykInsPRawRMSE{}  / \QpuStatModeIIDofStrictArmCThirtykInsPHolmNonDegRMSE{}  & \QpuStatModeIIDofStrictArmFThirtykInsDeltaRMSE{}  & \QpuStatModeIIDofStrictArmFThirtykInsPHolmNonDegRMSE{}  \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Hardware Validation Tax ($B - E$ and $C - E$; Positive = Accuracy Lost to Selection) on \QpuBackend{} (Mode~I, 80/20 Split, Full-Grid vs.\ Equal-4pt Oracle $E_{\text{eq}}$)}
+\label{tab:qpu_validation_tax}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l c l cc ccc ccc}
+\toprule
+Rule & $B$ & Feature Map & Full ($E$) & Eq.-4pt ($E_{\text{eq}}$) & No-Refit (B) & Refit (C) & LOOCV (F) & Tax ($B-E$) & Tax ($C-E$) & Tax ($C-E_{\text{eq}}$) \\
+\midrule
+\multirow{2}{*}{$S \ge 5$ Stress}
+& 20k & Plain CDR    & \QpuTaxModeIEightyTwentykPlainArmE{} & \QpuTaxModeIEightyTwentykPlainArmEEqFour{} & \QpuTaxModeIEightyTwentykPlainArmB{} & \QpuTaxModeIEightyTwentykPlainArmC{} & \QpuTaxModeIEightyTwentykPlainArmF{} & \QpuTaxModeIEightyTwentykPlainTaxBE{} & \QpuTaxModeIEightyTwentykPlainTaxCE{} & \QpuTaxModeIEightyTwentykPlainTaxCEEqFour{} \\
+& 20k & ZNE ($S=9$)  & \QpuTaxModeIEightyTwentykZneArmE{}   & \QpuTaxModeIEightyTwentykZneArmEEqFour{}   & \QpuTaxModeIEightyTwentykZneArmB{}   & \QpuTaxModeIEightyTwentykZneArmC{}   & \QpuTaxModeIEightyTwentykZneArmF{}   & \QpuTaxModeIEightyTwentykZneTaxBE{}   & \QpuTaxModeIEightyTwentykZneTaxCE{}   & \QpuTaxModeIEightyTwentykZneTaxCEEqFour{}   \\
+\midrule
+\multirow{4}{*}{Strict DoF}
+& 30k & Plain CDR    & \QpuTaxDofStrictModeIEightyThirtykPlainArmE{} & \QpuTaxDofStrictModeIEightyThirtykPlainArmEEqFour{} & \QpuTaxDofStrictModeIEightyThirtykPlainArmB{} & \QpuTaxDofStrictModeIEightyThirtykPlainArmC{} & \QpuTaxDofStrictModeIEightyThirtykPlainArmF{} & \QpuTaxDofStrictModeIEightyThirtykPlainTaxBE{} & \QpuTaxDofStrictModeIEightyThirtykPlainTaxCE{} & \QpuTaxDofStrictModeIEightyThirtykPlainTaxCEEqFour{} \\
+& 30k & ZNE-CNOT     & \QpuTaxDofStrictModeIEightyThirtykZneArmE{}   & \QpuTaxDofStrictModeIEightyThirtykZneArmEEqFour{}   & \QpuTaxDofStrictModeIEightyThirtykZneArmB{}   & \QpuTaxDofStrictModeIEightyThirtykZneArmC{}   & \QpuTaxDofStrictModeIEightyThirtykZneArmF{}   & \QpuTaxDofStrictModeIEightyThirtykZneTaxBE{}   & \QpuTaxDofStrictModeIEightyThirtykZneTaxCE{}   & \QpuTaxDofStrictModeIEightyThirtykZneTaxCEEqFour{}   \\
+& 30k & Geometric    & \QpuTaxDofStrictModeIEightyThirtykGeomArmE{}  & \QpuTaxDofStrictModeIEightyThirtykGeomArmEEqFour{}  & \QpuTaxDofStrictModeIEightyThirtykGeomArmB{}  & \QpuTaxDofStrictModeIEightyThirtykGeomArmC{}  & \QpuTaxDofStrictModeIEightyThirtykGeomArmF{}  & \QpuTaxDofStrictModeIEightyThirtykGeomTaxBE{}  & \QpuTaxDofStrictModeIEightyThirtykGeomTaxCE{}  & \QpuTaxDofStrictModeIEightyThirtykGeomTaxCEEqFour{}  \\
+& 30k & 1D Insertion & \QpuTaxDofStrictModeIEightyThirtykInsArmE{}   & \QpuTaxDofStrictModeIEightyThirtykInsArmEEqFour{}   & \QpuTaxDofStrictModeIEightyThirtykInsArmB{}   & \QpuTaxDofStrictModeIEightyThirtykInsArmC{}   & \QpuTaxDofStrictModeIEightyThirtykInsArmF{}   & \QpuTaxDofStrictModeIEightyThirtykInsTaxBE{}   & \QpuTaxDofStrictModeIEightyThirtykInsTaxCE{}   & \QpuTaxDofStrictModeIEightyThirtykInsTaxCEEqFour{}   \\
+\midrule
+\multirow{3}{*}{$S \ge 5$ Stress}
+& 30k & ZNE-CNOT     & \QpuTaxModeIEightyThirtykZneArmE{}  & \QpuTaxModeIEightyThirtykZneArmEEqFour{}  & \QpuTaxModeIEightyThirtykZneArmB{}  & \QpuTaxModeIEightyThirtykZneArmC{}  & \QpuTaxModeIEightyThirtykZneArmF{}  & \QpuTaxModeIEightyThirtykZneTaxBE{}  & \QpuTaxModeIEightyThirtykZneTaxCE{}  & \QpuTaxModeIEightyThirtykZneTaxCEEqFour{}  \\
+& 30k & Geometric    & \QpuTaxModeIEightyThirtykGeomArmE{} & \QpuTaxModeIEightyThirtykGeomArmEEqFour{} & \QpuTaxModeIEightyThirtykGeomArmB{} & \QpuTaxModeIEightyThirtykGeomArmC{} & \QpuTaxModeIEightyThirtykGeomArmF{} & \QpuTaxModeIEightyThirtykGeomTaxBE{} & \QpuTaxModeIEightyThirtykGeomTaxCE{} & \QpuTaxModeIEightyThirtykGeomTaxCEEqFour{} \\
+& 30k & 1D Insertion & \QpuTaxModeIEightyThirtykInsArmE{}  & \QpuTaxModeIEightyThirtykInsArmEEqFour{}  & \QpuTaxModeIEightyThirtykInsArmB{}  & \QpuTaxModeIEightyThirtykInsArmC{}  & \QpuTaxModeIEightyThirtykInsArmF{}  & \QpuTaxModeIEightyThirtykInsTaxBE{}  & \QpuTaxModeIEightyThirtykInsTaxCE{}  & \QpuTaxModeIEightyThirtykInsTaxCEEqFour{}  \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+Four primary and extended cached Qiskit Runtime SamplerV2 batches (plus two targeted follow-up batches in Section~\ref{sec:qpu_targeted}) ran on IBM's \QpuTotalQubits{}-qubit \QpuBackend{} Heron~r2 processor with default\_shots $= 1{,}000$, transpiler optimization\_level $= 1$, and all runtime mitigation disabled (no readout mitigation, Pauli twirling, or dynamical decoupling). Appendix Table~\ref{tab:qpu_reproducibility} records all six IBM job IDs, backend median calibration parameters, and 6- to 12-way dynamic multiplexing allocations. Because the \QpuLambdaGridCount{}-point hardware ridge grid $\Lambda_{\text{QPU}}$ and unified target-shot resampling schedule (shared across $10\text{k}/20\text{k}/30\text{k}$ and across $N=10$, $N=5$, and pooled $N=15$) decouple raw circuit sampling from budget, unmitigated raw RMSE remains invariant at \QpuModeIDofStrictTenkUnmitArmCRMSE{} across all three primary budgets. Critically, \QpuBackend{}'s median single-qubit readout assignment error (\QpuMedianReadoutErrPct{}) exceeds its median two-qubit \QpuTwoQGate{} error (\QpuMedianTwoQErrPct{}) by roughly $6.8\times$, and no per-qubit confusion matrices or scalable measurement-error mitigation (e.g.,~\cite{nation2021}) were recorded. This readout-noise floor affects all feature maps similarly across the $7$-CX depth-30 circuits, compressing gate-noise separation relative to our depolarizing simulation and potentially flattering global CNOT folding's relative slope. Because \QpuBackend{} executes global all-$\mathrm{CX}$ barrier folding rather than the primary simulator's partial round-robin single-CNOT folding, hardware ZNE-CNOT results are directly comparable only to the Global ZNE-CNOT ablation in Table~\ref{tab:ablation_standalone} (which trails Partial ZNE-CNOT at every high budget: \AblUnifModeIArmCHundredkZneGlobRMSE{} vs.\ \AblUnifModeIArmCHundredkZnePartRMSE{} at $100\text{k}$ and \AblUnifModeIArmCTwohundredkZneGlobRMSE{} vs.\ \AblUnifModeIArmCTwohundredkZnePartRMSE{} at $200\text{k}$), so all hardware ZNE-CNOT conclusions below apply specifically to global $\mathrm{CX}$ folding.
+
+Across the $N_{\text{circ}} = \QpuNumCircuits{}$ primary circuits (Tables~\ref{tab:qpu_confirmatory}--\ref{tab:qpu_holm}), Plain CDR reduces $30\text{k}$ Mode~I RMSE from \QpuModeIDofStrictThirtykUnmitArmCRMSE{} to \QpuModeIDofStrictThirtykPlainArmCRMSE{} under Strict DoF (Arm~C, \QpuPlainRedArmCPct{}; paired $\Delta = \QpuVsUnmitDofStrictModeIArmCThirtykPlainDelta{}$, 95\% CI \QpuVsUnmitDofStrictModeIArmCThirtykPlainCI{}, $p_{\text{raw}} = \QpuVsUnmitDofStrictModeIArmCThirtykPlainPRaw{}$, $p_{\text{Holm}} = \QpuVsUnmitDofStrictModeIArmCThirtykPlainPHolmMThree{}$ across $m=3$ budgets), while Arm~D reaches \QpuModeIDofStrictThirtykPlainArmDRMSE{} (\QpuPlainRedArmDPct{}), LOOCV Arm~F gives $\Delta = \QpuVsUnmitDofStrictModeIArmFThirtykPlainDelta{}$ ($p_{\text{raw}} = \QpuVsUnmitDofStrictModeIArmFThirtykPlainPRaw{}$, $p_{\text{Holm}} = \QpuVsUnmitDofStrictModeIArmFThirtykPlainPHolmMThree{}$), and Mode~II Plain (matched) reaches \QpuModeIIDofStrictThirtykPlainMatchedArmCRMSE{} ($p_{\text{raw}} = \QpuVsUnmitDofStrictModeIIArmCThirtykPlainPRaw{}$, $p_{\text{Holm}} = \QpuVsUnmitDofStrictModeIIArmCThirtykPlainPHolmMThree{}$). By contrast, $30\text{k}$ Strict DoF ZNE-CNOT vs.\ raw does not reach significance under Arm~C ($p_{\text{raw}} = \QpuVsUnmitDofStrictModeIArmCThirtykZnePRaw{}$, $p_{\text{Holm}} = \QpuVsUnmitDofStrictModeIArmCThirtykZnePHolmMThree{}$) or LOOCV ($p_{\text{raw}} = \QpuVsUnmitDofStrictModeIArmFThirtykZnePRaw{}$, $p_{\text{Holm}} = \QpuVsUnmitDofStrictModeIArmFThirtykZnePHolmMThree{}$). Strict DoF routes all folded maps back to Plain at $10\text{k}$ and $20\text{k}$ Mode~I, because $S=9 < 10$ at $J=2$. At $30\text{k}$, excluding low-DoF (inadmissible) $J=3$ ($S=9$) improves ZNE-CNOT from \QpuModeISFiveThirtykZneArmCRMSE{} under $S \ge 5$ to \QpuModeIDofStrictThirtykZneArmCRMSE{} (Arm~C) and \QpuModeIDofStrictThirtykZneArmFRMSE{} (LOOCV), yielding parity with Plain ($p_{\text{Holm}} = \QpuStatModeIDofStrictArmCThirtykZnePHolmNonDegRMSE{}$). Mode~II 1D Insertion trails Plain (matched) with $p_{\text{raw}} = \QpuStatModeIIDofStrictArmCThirtykInsPRawRMSE{}$ and non-significant $p_{\text{Holm}} = \QpuStatModeIIDofStrictArmCThirtykInsPHolmNonDegRMSE{}$ under the non-degenerate $m=6$ family. As in Section~\ref{sec:phase3_benchmark}, Table~\ref{tab:qpu_confirmatory} reports Global Pooled RMS RMSE across circuits whereas Table~\ref{tab:qpu_holm} pairs arithmetic Mean Circuit $\Delta_{\text{RMSE}}$, which explains why $30\text{k}$ RMS differences (\QpuModeIDofStrictThirtykPlainArmCRMSE{} minus \QpuModeIDofStrictThirtykUnmitArmCRMSE{} $= -0.0401$; Arm~F ZNE minus Plain $= +0.0049$) differ from the paired circuit-mean gaps (\QpuVsUnmitDofStrictModeIArmCThirtykPlainDelta{} and $+0.0001$).
+
+The $S \ge 5$ stress test at $20\text{k}$ Mode~I ($S=9$, Fig.~\ref{fig:qpu_marrakesh}) isolates the cost of skipping the DoF check: folded maps spike to \QpuModeISFiveTwentykGeomArmCRMSE{}--\QpuModeISFiveTwentykZneArmCRMSE{} ($p_{\text{Holm}} = \QpuStatModeISFiveArmCTwentykZnePHolmRMSE{}$), while LOOCV dampens the spike to \QpuModeISFiveTwentykGeomArmFRMSE{}--\QpuModeISFiveTwentykInsArmFRMSE{}. Defining the Kish effective-subset count as $N_{\text{eff}} = 1/\sum_a p_a^2$ over the observed resampled training subsets, at $30\text{k}$ Mode~II Plain (matched) draws all $30$ circuits ($N_{\text{eff}} = \QpuEffDofStrictModeIIThirtykPlainMatchedKish{}/30$), whereas Mode~I folded pools average $N_{\text{eff}} \approx \QpuEffDofStrictModeIThirtykZneKish{}/30$; for Mode~I Plain ($S=29$ drawn without replacement from $S_{\text{pool}}=30$), resampling yields $19.0$ unique subsets ($N_{\text{eff}} = \QpuEffDofStrictModeIThirtykPlainKish{}/30$) with $28/29 = 96.6\%$ circuit overlap. In Table~\ref{tab:qpu_validation_tax}, equalizing the oracle grid to $4$ $\lambda$ values ($E_{\text{eq}}$ at $J=2$) raises ZNE Oracle at $30\text{k}$ from \QpuTaxDofStrictModeIEightyThirtykZneArmE{} to \QpuTaxDofStrictModeIEightyThirtykZneArmEEqFour{} and cuts ZNE's selection tax from \QpuTaxDofStrictModeIEightyThirtykZneTaxCE{} to \QpuTaxDofStrictModeIEightyThirtykZneTaxCEEqFour{} (comparable to Plain's \QpuTaxDofStrictModeIEightyThirtykPlainTaxCEEqFour{}), whereas forcing $J=2$ on 1D Insertion degrades $E_{\text{eq}}$ to \QpuTaxDofStrictModeIEightyThirtykInsArmEEqFour{} (yielding negative tax \QpuTaxDofStrictModeIEightyThirtykInsTaxCEEqFour{} because Arm~C falls back to $J=1$).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{images/figure_qpu_extended.pdf}
+\caption{Descriptive extended hardware suites on \QpuBackend{}: (a) verified 21-gate QFT ($N=1$ circuit, $S \ge 5$ stress view; clipped vs.\ unclipped Mode~II Plain matched); (b, c) variable-width scaling across $n \in \{4, 5, 6, 8\}$ ($N=2$ circuits/width, $B=30\text{k}$); (d) $B = 100\text{k}$ ($N=5$ circuits) contrasting Equal-Grid and Full-Grid Oracles with overlapping 95\% CIs.}
+\label{fig:qpu_extended}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{Descriptive Extended Hardware Suites on \QpuBackend{} ($N_{\text{circ}} < 10$; No $p$-Values Computed): Verified QFT, $B=100\text{k}$, and $n=4$--$8$ Scaling}
+\label{tab:qpu_extended}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{3pt}
+\scriptsize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l c l c >{\centering\arraybackslash}p{0.20\textwidth} >{\centering\arraybackslash}p{0.19\textwidth} c c}
+\toprule
+Suite & Mode / $B$ & Method & Unmitigated & Arm~C RMSE [CI or Range] & Clipping / Conditioning Audit & Arm~D RMSE & Oracle ($E$ / $E_{\text{eq}}$) \\
+\midrule
+\multirow{4}{*}{QFT ($n=3, N=1$)}
+& Mode~I / 20k (Strict / $S \ge 5$) & Plain / ZNE / 1D Ins & \QpuQftModeITwentykUnmitRMSE{} & \QpuQftDofStrictModeITwentykPlainArmC{} (Fallback) / \QpuQftModeITwentykZneArmC{} / \QpuQftModeITwentykInsArmC{} ($S=9$) & \QpuQftDofStrictModeITwentykPlainArmCUnclip{} / \QpuQftModeITwentykZneArmCUnclip{} / \QpuQftModeITwentykInsArmCUnclip{} & \QpuQftDofStrictModeITwentykPlainArmD{} / \QpuQftModeITwentykZneArmD{} / \QpuQftModeITwentykInsArmD{} & \QpuQftModeITwentykPlainArmE{} / \QpuQftModeITwentykInsArmE{} \\
+& Mode~I / 30k (Strict DoF)         & Plain / ZNE / 1D Ins & \QpuQftDofStrictModeIThirtykUnmitRMSE{} & \QpuQftDofStrictModeIThirtykPlainArmC{} / \QpuQftDofStrictModeIThirtykZneArmC{} / \QpuQftDofStrictModeIThirtykInsArmC{} & \QpuQftDofStrictModeIThirtykInsArmCUnclip{} (\QpuQftDofStrictModeIThirtykInsArmCClipPct{} Ins-1D) & \QpuQftDofStrictModeIThirtykPlainArmD{} / \QpuQftDofStrictModeIThirtykZneArmD{} / \QpuQftDofStrictModeIThirtykInsArmD{} & \QpuQftDofStrictModeIThirtykInsArmE{} \\
+& Mode~II / 30k                     & Plain (matched)      & \QpuQftDofStrictModeIIThirtykUnmitRMSE{} & \QpuQftDofStrictModeIIThirtykPlainMatchedArmC{} (Clipped) & \QpuQftDofStrictModeIIThirtykPlainMatchedArmCUnclip{} (\QpuQftDofStrictModeIIThirtykPlainMatchedArmCClipPosOnePct{} at $+1$) & \QpuQftDofStrictModeIIThirtykPlainMatchedArmD{} (Unclip \QpuQftDofStrictModeIIThirtykPlainMatchedArmDUnclip{}) & \QpuQftDofStrictModeIIThirtykPlainMatchedArmE{} \\
+& Mode~II / 30k (Strict DoF)        & 1D Ins / Ins-SA      & \QpuQftDofStrictModeIIThirtykUnmitRMSE{} & \QpuQftDofStrictModeIIThirtykInsArmC{} / \QpuQftDofStrictModeIIThirtykInsStandArmC{} & \QpuQftDofStrictModeIIThirtykInsArmCUnclip{} (\QpuQftDofStrictModeIIThirtykInsArmCClipPct{} Ins-1D) & \QpuQftDofStrictModeIIThirtykInsArmD{} / \QpuQftDofStrictModeIIThirtykInsStandArmD{} & \QpuQftDofStrictModeIIThirtykInsArmE{} \\
+\midrule
+\multirow{6}{*}{Depth-30 ($n=3, N=5$)}
+& Mode~I / 100k & Plain CDR       & \QpuHbModeIUnmitCI{}  & \QpuHbModeIPlainArmCCI{}        & --- & \QpuHbModeIPlainArmDCI{}        & \QpuHbModeIPlainArmE{} / \QpuHbModeIPlainArmEEqFour{} \\
+& Mode~I / 100k & ZNE-CNOT CDR    & \QpuHbModeIUnmitCI{}  & \QpuHbModeIZneArmCCI{}          & --- & \QpuHbModeIZneArmDCI{}          & \QpuHbModeIZneArmE{} / \QpuHbModeIZneArmEEqFour{} \\
+& Mode~I / 100k & Geometric CDR   & \QpuHbModeIUnmitCI{}  & \QpuHbModeIGeomArmCCI{}         & --- & \QpuHbModeIGeomArmDCI{}         & \QpuHbModeIGeomArmE{} / \QpuHbModeIGeomArmEEqFour{} \\
+& Mode~I / 100k & 1D Insertion    & \QpuHbModeIUnmitCI{}  & \QpuHbModeIInsArmCCI{}          & --- & \QpuHbModeIInsArmDCI{}          & \QpuHbModeIInsArmE{} / \QpuHbModeIInsArmEEqFour{} \\
+& Mode~I / 100k & Ins-SA          & \QpuHbModeIUnmitCI{}  & \QpuHbModeIInsStandArmCCI{}     & --- & \QpuHbModeIInsStandArmDCI{}     & \QpuHbModeIInsStandArmE{} / \QpuHbModeIInsStandArmEEqFour{} \\
+& Mode~II / 100k & Plain (matched) & \QpuHbModeIIUnmitCI{} & \QpuHbModeIIPlainMatchedArmCCI{} & --- & \QpuHbModeIIPlainMatchedArmDCI{} & \QpuHbModeIIPlainMatchedArmE{} \\
+\midrule
+Scaling ($n=4, N=2$) & Mode~I / 30k & Plain / ZNE / Geom & \QpuScaleDofStrictNFourModeIThirtykUnmitRMSE{} & \QpuScaleDofStrictNFourModeIThirtykPlainArmC{} / \QpuScaleDofStrictNFourModeIThirtykZneArmC{} / \QpuScaleDofStrictNFourModeIThirtykGeomArmC{} & --- & \QpuScaleDofStrictNFourModeIThirtykPlainArmD{} / \QpuScaleDofStrictNFourModeIThirtykZneArmD{} & \QpuScaleDofStrictNFourModeIThirtykZneArmE{} \\
+Scaling ($n=6, N=2$) & Mode~I / 30k & Plain / Ins-SA ($S\ge 5$; Strict) & \QpuScaleNSixModeIThirtykUnmitRMSE{} & \QpuScaleNSixModeIThirtykPlainArmC{} / \QpuScaleNSixModeIThirtykInsStandArmC{} (Strict \QpuScaleDofStrictNSixModeIThirtykInsStandArmC{}) & $\kappa_{\max}=\QpuNSixSpikeModeIFloorZeroMaxKappa{}\to\QpuNSixSpikeModeIFloorOneMaxKappa{}$ (\QpuNSixSpikeModeIFloorOneRMSE{}, $\lambda\ge 10^{-1}$) & \QpuScaleNSixModeIThirtykPlainArmD{} / \QpuScaleDofStrictNSixModeIThirtykInsStandArmD{} & \QpuScaleDofStrictNSixModeIThirtykInsStandArmE{} \\
+Scaling ($n=8, N=2$) & Mode~I / 30k (Strict) & Plain / ZNE / Ins-SA & \QpuScaleDofStrictNEightModeIThirtykUnmitRMSE{} & \QpuScaleDofStrictNEightModeIThirtykPlainArmC{} / \QpuScaleDofStrictNEightModeIThirtykZneArmC{} / \QpuScaleDofStrictNEightModeIThirtykInsStandArmC{} & --- & \QpuScaleDofStrictNEightModeIThirtykPlainArmD{} / \QpuScaleDofStrictNEightModeIThirtykZneArmD{} & \QpuScaleDofStrictNEightModeIThirtykInsStandArmE{} \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+Figure~\ref{fig:qpu_extended} and Table~\ref{tab:qpu_extended} summarize the descriptive extended hardware suites ($N_{\text{circ}} < 10$, reported without $p$-values). On the 21-gate QFT ($\langle ZZZ \rangle_{\text{ideal}} = \QpuQftIdealZZZ{}$), Mode~II Plain (matched) at $30\text{k}$ hits $+1.0$ on \QpuQftModeIIThirtykPlainMatchedArmCClipPosOnePct{} of predictions (\QpuQftModeIIThirtykPlainMatchedArmC{} clipped vs.\ \QpuQftModeIIThirtykPlainMatchedArmCUnclip{} unclipped), and Mode~I $20\text{k}$ folded maps degrade under $S=9$ stress (\QpuQftModeITwentykInsArmC{}--\QpuQftModeITwentykGeomArmC{}) while Strict DoF falls back cleanly to Plain (\QpuQftDofStrictModeITwentykPlainArmC{}). At $B=100\text{k}$ ($N=5$), all Mode~I CIs overlap raw hardware (\QpuHbModeIUnmitCI{}), and the Equal-4pt Oracle (\QpuHbModeIZneArmEEqFour{} ZNE, \QpuHbModeIInsArmEEqFour{} Insertion vs.\ Plain \QpuHbModeIPlainArmEEqFour{}) removes the grid-size inflation present in the Full-Grid Oracle (\QpuHbModeIInsArmE{}--\QpuHbModeIZneArmE{}). Across $n \in \{4, 5, 6, 8\}$ ($N=2$), no CDR map improves on raw error at $n=4$ (\QpuScaleNFourModeIThirtykUnmitRMSE{}). At $n=6$, Standalone Insertion under $S \ge 5$ spikes to \QpuScaleNSixModeIThirtykInsStandArmC{} (halved to \QpuScaleDofStrictNSixModeIThirtykInsStandArmC{} under Strict DoF); imposing ridge floors cuts $\kappa_{\max}$ by \QpuNSixKappaRatioZeroToOneeTwo{} ($\lambda \ge 10^{-2}$) and \QpuNSixKappaRatioZeroToOne{} ($\lambda \ge 10^{-1}$) while RMSE barely moves (\QpuNSixSpikeModeIFloorZeroRMSE{} to \QpuNSixSpikeModeIFloorZeroOneRMSE{} and \QpuNSixSpikeModeIFloorOneRMSE{}), and convex-hull guards reduce Circuit~1 only slightly (\QpuNSixModeICOneRawRMSE{} to \QpuNSixModeICOneHullRMSE{}), leaving the $n=6$ spike unresolved. Plain and Standalone Insertion both reduce error on both $n=8$ circuits (raw \QpuScaleDofStrictNEightModeIThirtykUnmitRMSE{}).
+
+\FloatBarrier
+\subsection{Targeted Hardware Checks}
+\label{sec:qpu_targeted}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{images/figure_qpu_targeted_checks.pdf}
+\caption{Bounded follow-up hardware checks on \QpuBackend{} (batches indexed in Appendix Table~\ref{tab:qpu_reproducibility}; \QpuTargetedTotalSec{}\,s QPU time total, \QpuQuotaRemainingFinalSec{}\,s buffer preserved): (a) interior QFT+$R_Y(0.95)$ ($\langle ZZZ\rangle = \QpuQftIntIdealZZZ{}$, $0.0\%$ clip hits) vs.\ unclipped boundary QFT; (b) solo (qubits \QpuSoloPubZeroQubits{}) vs.\ 12-way multiplexed placement on depth-30 circuit seed~500; (c) combined $N=15$ depth-30 robustness benchmark (unified Strict DoF) across 8-way ($N=10$) and 12-way ($N=5$) cohorts with circuit-level 95\% CIs.}
+\label{fig:qpu_targeted_checks}
+\end{figure}
+
+Two follow-up batches ran on \QpuBackend{}, consuming \QpuTargetedTotalSec{}\,s of runtime (\QpuTargetedBatchOneSec{}\,s for the 12-way multiplexed interior QFT + $N=5$ cohort; \QpuTargetedBatchTwoSec{}\,s for solo vs.\ 12-way placement) and preserving \QpuQuotaRemainingFinalSec{}\,s of the $600$\,s Open Plan quota (see Appendix Table~\ref{tab:qpu_reproducibility}). Table~\ref{tab:qpu_targeted} and Fig.~\ref{fig:qpu_targeted_checks} summarize all three checks.
+
+\begin{table}[!htbp]
+\centering
+\caption{Targeted \QpuBackend{} Checks ($B = 30\text{k}$): Interior QFT, Solo vs.\ 12-Way Multiplexed Placement, Stratified $N=5$ Hold-Out, and Pooled $N=15$}
+\label{tab:qpu_targeted}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l l ccc}
+\toprule
+Suite (Raw RMSE) & Method (Mode / Rule) & Arm~C & Arm~F (LOOCV) & Key Audit / Contrast \\
+\midrule
+Int.\ QFT (\QpuQftIntDofStrictModeIThirtykUnmitRMSE{}) & Plain / Ins-SA (I, Strict) & \QpuQftIntDofStrictModeIThirtykPlainArmC{} / \QpuQftIntDofStrictModeIThirtykInsStandArmC{} & \QpuQftIntDofStrictModeIThirtykPlainArmF{} / \QpuQftIntDofStrictModeIThirtykInsStandArmF{} & \QpuQftIntDofStrictModeIThirtykPlainArmCClipPct{} clip rate \\
+Int.\ QFT (\QpuQftIntDofStrictModeIIThirtykUnmitRMSE{}) & Plain (matched) / Ins-SA (II, Strict) & \QpuQftIntDofStrictModeIIThirtykPlainMatchedArmC{} / \QpuQftIntDofStrictModeIIThirtykInsStandArmC{} & \QpuQftIntDofStrictModeIIThirtykPlainMatchedArmF{} / \QpuQftIntDofStrictModeIIThirtykInsStandArmF{} & $S\ge 5$ Ins-SA \QpuQftIntModeIThirtykInsStandArmC{} (I) \\
+\midrule
+Solo (\QpuSoloDofStrictModeIThirtykUnmit{}) & Plain / ZNE (I, Strict) & \QpuSoloDofStrictModeIThirtykPlainArmC{} / \QpuSoloDofStrictModeIThirtykZneArmC{} & \QpuSoloDofStrictModeIThirtykPlainArmF{} / \QpuSoloDofStrictModeIThirtykZneArmF{} & Mode~II Plain (matched) \QpuSoloDofStrictModeIIThirtykPlainMatchedArmC{} \\
+12-Way Mux (\QpuMuxDofStrictModeIThirtykUnmit{}) & Plain / ZNE (I, Strict) & \QpuMuxDofStrictModeIThirtykPlainArmC{} / \QpuMuxDofStrictModeIThirtykZneArmC{} & \QpuMuxDofStrictModeIThirtykPlainArmF{} / \QpuMuxDofStrictModeIThirtykZneArmF{} & Mode~II Plain (matched) \QpuMuxDofStrictModeIIThirtykPlainMatchedArmC{} \\
+\midrule
+\multirow{2}{*}{$N=5$ 12-Way Hold-Out (\QpuStratNFiveMuxTwelveDofStrictModeIThirtykUnmitArmC{})}
+& Plain CDR (I, Strict) & \QpuStratNFiveMuxTwelveDofStrictModeIThirtykPlainArmC{} & \QpuStratNFiveMuxTwelveDofStrictModeIThirtykPlainArmF{} & Excl.\ ext\_601: Plain \QpuStratNFourExclSixZeroOneDofStrictModeIThirtykPlainArmC{} \\
+& ZNE-CNOT (I, Strict)  & \QpuStratNFiveMuxTwelveDofStrictModeIThirtykZneArmC{}   & \QpuStratNFiveMuxTwelveDofStrictModeIThirtykZneArmF{}   & vs.\ raw \QpuStratNFourExclSixZeroOneDofStrictModeIThirtykUnmitArmC{} \\
+ext\_601 Alone (\QpuStratExtSixZeroOneDofStrictModeIThirtykUnmitArmC{}) & Plain / ZNE (I, Strict) & \QpuStratExtSixZeroOneDofStrictModeIThirtykPlainArmC{} / \QpuStratExtSixZeroOneDofStrictModeIThirtykZneArmC{} & \QpuStratExtSixZeroOneDofStrictModeIThirtykPlainArmF{} / \QpuStratExtSixZeroOneDofStrictModeIThirtykZneArmF{} & Target $+\QpuExtSixZeroOneRaw{}$ outside train $[\QpuExtSixZeroOneTrainMin{}, \QpuExtSixZeroOneTrainMax{}]$ \\
+\multirow{2}{*}{$N=15$ Pooled (\QpuNFifteenDofStrictModeIThirtykUnmitArmC{})}
+& Plain CDR (I, Strict) & \QpuNFifteenDofStrictModeIThirtykPlainArmCCI{} & \QpuNFifteenDofStrictModeIThirtykPlainArmF{} & \multirow{2}{*}{$20\text{k}$ ($S\ge 5$): mean circ.\ $\Delta = \QpuStatNFifteenModeIArmCTwentykZneDelta{}$} \\
+& ZNE-CNOT (I, Strict)  & \QpuNFifteenDofStrictModeIThirtykZneArmCCI{}   & \QpuNFifteenDofStrictModeIThirtykZneArmF{}   & \\
+\multirow{2}{*}{$N=15$ Pooled (\QpuNFifteenDofStrictModeIIThirtykUnmitArmC{})}
+& Plain (matched) (II, Strict) & \QpuNFifteenDofStrictModeIIThirtykPlainMatchedArmCCI{} & \QpuNFifteenDofStrictModeIIThirtykPlainMatchedArmF{} & \multirow{2}{*}{$30\text{k}$ CIs overlap (mean circ.\ $\Delta = \QpuStatNFifteenDofStrictModeIIArmCThirtykZneDelta{}$)} \\
+& ZNE-CNOT (II, Strict)        & \QpuNFifteenDofStrictModeIIThirtykZneArmCCI{}          & \QpuNFifteenDofStrictModeIIThirtykZneArmF{}          & \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+One $R_Y(0.95)$ rotation moves the QFT ideal expectation to $\langle ZZZ \rangle = \QpuQftIntIdealZZZ{} \in (-0.8, 0.8)$, eliminating clipping (\QpuQftIntDofStrictModeIThirtykPlainArmCClipPct{} clip rate at $30\text{k}$). Under Mode~II parity, Plain (matched) reaches \QpuQftIntDofStrictModeIIThirtykPlainMatchedArmC{} (LOOCV \QpuQftIntDofStrictModeIIThirtykPlainMatchedArmF{}), matching Standalone Insertion (\QpuQftIntDofStrictModeIIThirtykInsStandArmC{} under Strict DoF, \QpuQftIntModeIIThirtykInsStandArmC{} under $S \ge 5$). Under Mode~I against single-copy Plain (\QpuQftIntDofStrictModeIThirtykPlainArmC{}), Standalone Insertion achieves \QpuQftIntDofStrictModeIThirtykInsStandArmC{} under Strict DoF (\QpuQftIntModeIThirtykInsStandArmC{} under $S \ge 5$) vs.\ \QpuQftIntDofStrictModeIThirtykUnmitRMSE{} raw.
+
+Circuit seed~500, run solo on qubits \QpuSoloPubZeroQubits{} and then 12-way multiplexed across $36$ qubits, showed $2.16\times$ higher raw RMSE under multiplexing (\QpuSoloModeIThirtykUnmit{} vs.\ \QpuMuxModeIThirtykUnmit{}, Fig.~\ref{fig:qpu_targeted_checks}(b)). Mode~I Plain CDR stays ahead of ZNE-CNOT in both layouts (solo \QpuSoloDofStrictModeIThirtykPlainArmC{} vs.\ \QpuSoloDofStrictModeIThirtykZneArmC{}; 12-way mux \QpuMuxDofStrictModeIThirtykPlainArmC{} vs.\ \QpuMuxDofStrictModeIThirtykZneArmC{}), while Mode~II Plain (matched) reverses between placements (\QpuSoloModeIIThirtykPlainMatchedArmC{} solo vs.\ \QpuMuxModeIIThirtykPlainMatchedArmC{} 12-way). Because only one circuit was tested without repeated days, crosstalk, layout, and drift remain confounded and no placement invariance is claimed.
+
+In the sequential extension $N=10 \to N=15$, five depth-30 circuits (seeds~600--604) were executed under 12-way multiplexing after the primary 8-way $N=10$ analysis; $N=10$ therefore remains the primary benchmark, while pooled $N=15$ is an exploratory robustness check reported strictly with effect sizes ($\Delta_{\text{RMSE}}$) and 95\% CIs without inferential $p$-values, and the $N=5$ cohort serves as a sign-count hold-out. Under unified target-shot RNG resampling, unmitigated RMSE stays strictly invariant across $10\text{k}$--$30\text{k}$ (\QpuStratNTenMuxEightDofStrictModeIThirtykUnmitArmC{} for $N=10$, \QpuStratNFiveMuxTwelveDofStrictModeIThirtykUnmitArmC{} for $N=5$, and \QpuStratNFifteenPooledDofStrictModeIThirtykUnmitArmC{} for pooled $N=15$), and every pooled $N=15$ cell lies strictly between its $N=10$ and $N=5$ components. On the $N=5$ hold-out at $20\text{k}$ ($S \ge 5$, $S=9$), Plain outperforms ZNE-CNOT on \QpuNFiveHoldoutModeITwentykZneWins{} circuits ($\Delta = \QpuNFiveHoldoutModeITwentykZneDelta{}$, $d = \QpuNFiveHoldoutModeITwentykZneCohend{}$) and beats Geometric and 1D Insertion on \QpuNFiveHoldoutModeITwentykGeomWins{}. At $30\text{k}$ under Strict DoF, Plain appears elevated across $N=5$ (\QpuStratNFiveMuxTwelveDofStrictModeIThirtykPlainArmC{} vs.\ raw \QpuStratNFiveMuxTwelveDofStrictModeIThirtykUnmitArmC{}) purely due to one out-of-range outlier (ext\_601): on ext\_601, the single-PUB raw target expectation $+\QpuExtSixZeroOneRaw{}$ sits outside the calibration noisy domain $[\QpuExtSixZeroOneTrainMin{}, \QpuExtSixZeroOneTrainMax{}]$, causing mean slope $\hat{w}_1 = \QpuExtSixZeroOneMeanWOne{}$ to extrapolate to $+\QpuExtSixZeroOneMeanPred{}$ against $y_{\text{ideal}} = \QpuExtSixZeroOneYIdeal{}$ (RMSE \QpuStratExtSixZeroOneDofStrictModeIThirtykPlainArmC{} vs.\ 30-seed resampled raw RMSE \QpuStratExtSixZeroOneDofStrictModeIThirtykUnmitArmC{}, whereas the single-PUB raw gap is $|0.5040 - 0.5922| = 0.0882$; $0\%$ clip rate). Across the remaining four 12-way circuits excluding ext\_601, Plain cuts RMSE cleanly from \QpuStratNFourExclSixZeroOneDofStrictModeIThirtykUnmitArmC{} to \QpuStratNFourExclSixZeroOneDofStrictModeIThirtykPlainArmC{} (LOOCV \QpuStratNFourExclSixZeroOneDofStrictModeIThirtykPlainArmF{}). Pooled $N=15$ Mode~I at $30\text{k}$ (\QpuNFifteenDofStrictModeIThirtykPlainArmCCI{} vs.\ raw \QpuNFifteenDofStrictModeIThirtykUnmitArmC{}, ZNE \QpuNFifteenDofStrictModeIThirtykZneArmCCI{}) yields overlapping 95\% CIs, while at $20\text{k}$ under relaxed $S \ge 5$ stress ZNE-CNOT spikes above Plain by mean circuit $\Delta = \QpuStatNFifteenModeIArmCTwentykZneDelta{}$ (pooled RMS gap $+0.1035$: \QpuNFifteenModeITwentykZneArmCCI{} vs.\ \QpuNFifteenModeITwentykPlainArmCCI{}).
+
+\subsection{Additional Simulator Trends}
+\label{sec:exploratory_suites}
+
+Appendix~\ref{app:exploratory} collects supplementary Oracle (Arm~E) curves across depolarizing error rates \mbox{$p_{\text{base}} \in \{0.001, 0.005, 0.01\}$}, amplitude damping (\mbox{$p_{\text{base}} = 0.10$}), widths $n \in \{3, 4, 5\}$, and the 21-gate simulator QFT. In Fig.~\ref{fig:figure_B}, Oracle separation between ZNE-CNOT and Plain CDR emerges at high $B$ only under stronger depolarizing or amplitude-damping noise ($p_{\text{base}} \ge 0.005$--$0.10$). In Fig.~\ref{fig:figure_G} and Table~\ref{tab:exploratory_qft_scaling}, higher-dimensional ZNE-CNOT keeps lower Oracle asymptotes at $100\text{k}$ shots across $n \in \{3, 4, 5\}$ (\ExpScaleNThreeHundredkZne{}, \ExpScaleNFourHundredkZne{}, \ExpScaleNFiveHundredkZne{} vs.\ Plain \ExpScaleNThreeHundredkPlain{}, \ExpScaleNFourHundredkPlain{}, and \ExpScaleNFiveHundredkPlain{}), and Fig.~\ref{fig:figure_H} shows that structured 21-gate QFT Oracle mitigation converges near $0.01$ at $200\text{k}$. Because these Oracle sweeps bypass validation tuning and incur zero validation tax, they favor folded maps over Plain, whereas multi-circuit deployable comparisons in Sections~\ref{sec:phase3_benchmark}--\ref{sec:extensions} preserve Plain's advantage up to crossover.
+
+\FloatBarrier
+\section{Limitations}
+\label{sec:limitations}
+
+Several boundaries limit what these findings establish. Autonomous model selection over $J \in [1, 7]$ and $\lambda$ imposes a Validation Tax even with 5-fold CV and LOOCV: at $p_{\text{base}} = 0.10$, Arm~C holds Mode~I ZNE-CNOT at parity with Plain up to $200\text{k}$ shots and only Arm~F LOOCV reaches a marginal edge ($p_{\text{Holm}} = \SimStatModeIArmFPrimaryTwohundredkZnePHolmNonDeg{}$), whereas fixed $J=2$ crosses near $50\text{k}$ ($B^*_{\text{emp}} = \SimMThreeZneBStarEmp{}$, 95\% CI \SimMThreeZneBStarEmpCI{}), and primary simulator and hardware circuits fix $t=3$ non-Clifford rotations (sensitivity to larger $t$ remains untested). Circuit-repetition (Geometric) CDR alters the ideal unitary $U^j \ne U$ on general non-periodic circuits and cannot extrapolate noise cleanly when signal changes with $j$. Furthermore, the primary simulator noise level ($p_{\text{base}}=0.10$, average two-qubit error $r_{\text{avg}}=0.1155$) is roughly $46\times$ larger than the median \QpuBackend{} two-qubit error ($r_{\text{avg}}=0.0025$), which motivates our lower-noise ($p_{\text{base}}=0.02$, $r_{\text{avg}}=0.0238$) and Heron-calibrated checks. Simulator benchmarks also evaluate pure rotation insertion and standalone $R_X(\pi/8)$ separately rather than the combined insertion-ZNE map of~\cite{perezguijarro2026} (which appears only on hardware as insertion\_1d with global $\mathrm{CX}$ folding), and use partial round-robin single-CNOT folding whereas \QpuBackend{} uses global all-$\mathrm{CX}$ folding, limiting direct cross-platform numeric comparisons of ZNE-CNOT. All primary \QpuBackend{} inference sits at $B \le 30\text{k}$---below both the $p_{\text{base}}=0.10$ crossover $B^*$ and the Heron-calibrated readout-noisy transition---while no readout confusion matrices were recorded and median readout error (\QpuMedianReadoutErrPct{}) exceeds median two-qubit \QpuTwoQGate{} error (\QpuMedianTwoQErrPct{}) by roughly $6.8\times$, confounding pure gate-error scaling. Hardware replication beyond $N=10$ is thin ($B=100\text{k}$ $N=5$, width scaling $N=2$, QFT $N=1$, solo-vs.-multiplexed $N=1$), the $N=10$ vs.\ $N=5$ cohorts differ in 8-way vs.\ 12-way multiplexing, pooled $N=15$ estimates reflect sequential addition without inferential $p$-values, and $S_{\text{pool}} = 30$ creates $96.6\%$ subset overlap at $S=29$. Finally, post-hoc $[-1, 1]$ clipping compresses errors whenever ideal expectations lie on $\pm 1$ boundaries.
+
+\FloatBarrier
+\section{Conclusions and Practical Guidelines}
+\label{sec:conclusion}
+
+Equal total shot budgets govern when CDR feature-map expansion pays off and when Plain CDR remains optimal. Under Mode~I budgets up to $100\text{k}$ at $p_{\text{base}} = 0.10$ ($1 - F_e = \SimNoisePTenInfidFe{}$), full-budget Plain CDR ($S = \lfloor B/N \rfloor - 1$) beats or matches every folded map under automatic multi-$J$ selection (Arms~C, D, F) with minimal Validation Tax (\QpuTaxDofStrictModeIEightyThirtykPlainTaxCEEqFour{} on hardware at $30\text{k}$ under Strict DoF; \SimOracleHundredkPlainTaxCEEqSix{} in simulation at $100\text{k}$), whereas selection-free fixed $J=2$ ZNE-CNOT (\SimModeIArmATwoHundredkZneRMSE{}) and 1D Insertion (\SimModeIArmATwoHundredkInsRMSE{}) already improve on fixed Plain (\SimModeIArmATwoHundredkPlainRMSE{}) at $100\text{k}$ (Table~\ref{tab:phase3_mode_i}). Only at $200\text{k}$ does autonomous ZNE-CNOT reach parity under Arm~C ($p_{\text{Holm}}=\SimStatModeIArmCPrimaryTwohundredkZnePHolmNonDeg{}$) and a marginal gain under LOOCV ($p_{\text{Holm}}=\SimStatModeIArmFPrimaryTwohundredkZnePHolmNonDeg{}$), while selection-free $J=2$ ZNE-CNOT crosses near $42.6\text{k}$--\SimCrossNFivePZeroTwoZneBStarEmp{} across tested noise levels and qubit widths. Optimizing Plain CDR's shot split $(S^*, N_{\text{target}}^*)$ inside $B$ cuts RMSE further (\SimPlainOptHundredkCvRMSE{} at $100\text{k}$, \SimPlainOptTwohundredkCvRMSE{} at $200\text{k}$). On \QpuBackend{} ($N=10$, Strict DoF, global $\mathrm{CX}$ folding with raw unmitigated readout), Plain cuts $30\text{k}$ RMSE from \QpuModeIDofStrictThirtykUnmitArmCRMSE{} to \QpuModeIDofStrictThirtykPlainArmCRMSE{}, while relaxing DoF admissibility ($S=9$ at $20\text{k}$) triggers folded-map spikes (\QpuModeISFiveTwentykGeomArmCRMSE{}--\QpuModeISFiveTwentykZneArmCRMSE{}). Hardware experiments therefore establish Plain CDR's low-budget reliability and folded-map DoF instability at $B \le 30\text{k}$, whereas the crossover budget $B^*$ and $100\text{k}$--$200\text{k}$ high-budget parity are established strictly in simulation. Under Mode~II or dual-matched Mode~III $(S, JN)$, matched Plain beats or matches every folded map across all regimes; Mode~III Neyman allocation ($N_j \propto |w_j|$) beats uniform folded allocation across all tested cases and beats single-copy $(S, N)$ Plain for ZNE-CNOT and 1D Insertion (though not Geometric at $100\text{k}$: \SimModeIIIArmCHundredkGeomNeyman{} vs.\ \SimModeIIIArmCHundredkGeomPlainSN{}), yet trails dual-matched $(S, JN)$ Plain at $100\text{k}$ and $200\text{k}$ (Table~\ref{tab:mode_iii_neyman}).
+
+Practitioners should default to full-budget Plain CDR under automatic multi-$J$ selection at Mode~I budgets up to $100\text{k}$ at $p_{\text{base}} = 0.10$ (or below the $\sim 40\text{k}$--$60\text{k}$ crossover for fixed $J=2$), verify that the noisy target expectation lies inside the calibration convex hull before applying Plain CDR (guarding against out-of-range extrapolation such as ext\_601), consider optimizing Plain $(S^*, N_{\text{target}}^*)$ only at $B \ge 100\text{k}$ (as $30\text{k}$ shot diversion compresses $S$ too aggressively), and treat selection-free $J=2$ ZNE-CNOT (preferably partial rather than global $\mathrm{CX}$ folding) or 1D Insertion as candidates only above crossover against single-copy equal-$S$ Plain. Avoid circuit-repetition $C^j$ on non-periodic circuits and multi-$J$ tuning, enforce $S \ge \max(10, 2(J+1))$ for $J \ge 2$, enable readout-error mitigation~\cite{nation2021} when SPAM dominates two-qubit gate error, and report clipped and unclipped errors when expectations approach $\pm 1$.
+
+\FloatBarrier
+\appendix
+\section{Supplementary Simulation Results and Hardware Reproducibility}
+\label{app:exploratory}
+
+This appendix collects the exploratory Oracle (Arm~E) capacity curves, the selection-free $J=3$ simulator summary (Arm~A-$J3$), and full \QpuBackend{} job reproducibility metadata.
+
+\begin{table}[!htbp]
+\centering
+\caption{Exploratory Oracle Benchmarks: Register Scaling ($n=3,4,5$) and 21-Gate Simulator QFT (5 Seeds Mean $\pm$ SD)}
+\label{tab:exploratory_qft_scaling}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l r cccc}
+\toprule
+Benchmark & Budget $B$ & Plain CDR & Geometric CDR & ZNE-CNOT CDR & 1D Insertion CDR \\
+\midrule
+Scaling ($n=3$) & 10,000  & \ExpScaleNThreeTenkPlain{}   & \ExpScaleNThreeTenkGeom{}   & \ExpScaleNThreeTenkZne{}   & \ExpScaleNThreeTenkIns{}   \\
+Scaling ($n=3$) & 100,000 & \ExpScaleNThreeHundredkPlain{} & \ExpScaleNThreeHundredkGeom{} & \ExpScaleNThreeHundredkZne{} & \ExpScaleNThreeHundredkIns{} \\
+Scaling ($n=4$) & 10,000  & \ExpScaleNFourTenkPlain{}    & \ExpScaleNFourTenkGeom{}    & \ExpScaleNFourTenkZne{}    & \ExpScaleNFourTenkIns{}    \\
+Scaling ($n=4$) & 100,000 & \ExpScaleNFourHundredkPlain{}  & \ExpScaleNFourHundredkGeom{}  & \ExpScaleNFourHundredkZne{}  & \ExpScaleNFourHundredkIns{}  \\
+Scaling ($n=5$) & 10,000  & \ExpScaleNFiveTenkPlain{}    & \ExpScaleNFiveTenkGeom{}    & \ExpScaleNFiveTenkZne{}    & \ExpScaleNFiveTenkIns{}    \\
+Scaling ($n=5$) & 100,000 & \ExpScaleNFiveHundredkPlain{}  & \ExpScaleNFiveHundredkGeom{}  & \ExpScaleNFiveHundredkZne{}  & \ExpScaleNFiveHundredkIns{}  \\
+\midrule
+QFT (21 gates)  & 10,000  & \ExpQftTenkPlain{}      & \ExpQftTenkGeom{}      & \ExpQftTenkZne{}      & \ExpQftTenkIns{}      \\
+QFT (21 gates)  & 30,000  & \ExpQftThirtykPlain{}   & \ExpQftThirtykGeom{}   & \ExpQftThirtykZne{}   & \ExpQftThirtykIns{}   \\
+QFT (21 gates)  & 150,000 & \ExpQftOnefiftykPlain{} & \ExpQftOnefiftykGeom{} & \ExpQftOnefiftykZne{} & \ExpQftOnefiftykIns{} \\
+QFT (21 gates)  & 200,000 & \ExpQftTwohundredkPlain{} & \ExpQftTwohundredkGeom{} & \ExpQftTwohundredkZne{} & \ExpQftTwohundredkIns{} \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Selection-Free $J=3$ Simulator Summary (Arm~A-$J3$, Mode~I Global RMS RMSE and MAE, \SimNumCircuits{}$\times$\SimNumSeeds{} Evals)}
+\label{tab:armA_j3}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{c cc cc cc cc}
+\toprule
+Budget $B$ & Plain RMSE & Plain MAE & Geometric RMSE & Geometric MAE & ZNE-CNOT RMSE & ZNE-CNOT MAE & 1D Insertion RMSE & 1D Insertion MAE \\
+\midrule
+10,000  & \SimModeIArmAThreeTenkPlainRMSE{} & \SimModeIArmAThreeTenkPlainMAE{} & \SimModeIArmAThreeTenkGeomRMSE{} & \SimModeIArmAThreeTenkGeomMAE{} & \SimModeIArmAThreeTenkZneRMSE{} & \SimModeIArmAThreeTenkZneMAE{} & \SimModeIArmAThreeTenkInsRMSE{} & \SimModeIArmAThreeTenkInsMAE{} \\
+30,000  & \SimModeIArmAThreeThirtykPlainRMSE{} & \SimModeIArmAThreeThirtykPlainMAE{} & \SimModeIArmAThreeThirtykGeomRMSE{} & \SimModeIArmAThreeThirtykGeomMAE{} & \SimModeIArmAThreeThirtykZneRMSE{} & \SimModeIArmAThreeThirtykZneMAE{} & \SimModeIArmAThreeThirtykInsRMSE{} & \SimModeIArmAThreeThirtykInsMAE{} \\
+100,000 & \SimModeIArmAThreeHundredkPlainRMSE{} & \SimModeIArmAThreeHundredkPlainMAE{} & \SimModeIArmAThreeHundredkGeomRMSE{} & \SimModeIArmAThreeHundredkGeomMAE{} & \SimModeIArmAThreeHundredkZneRMSE{} & \SimModeIArmAThreeHundredkZneMAE{} & \SimModeIArmAThreeHundredkInsRMSE{} & \SimModeIArmAThreeHundredkInsMAE{} \\
+200,000 & \SimModeIArmAThreeTwohundredkPlainRMSE{} & \SimModeIArmAThreeTwohundredkPlainMAE{} & \SimModeIArmAThreeTwohundredkGeomRMSE{} & \SimModeIArmAThreeTwohundredkGeomMAE{} & \SimModeIArmAThreeTwohundredkZneRMSE{} & \SimModeIArmAThreeTwohundredkZneMAE{} & \SimModeIArmAThreeTwohundredkInsRMSE{} & \SimModeIArmAThreeTwohundredkInsMAE{} \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{IBM Quantum \QpuBackend{} (Heron~r2, \QpuTotalQubits{} Qubits) Reproducibility Log and Calibration Snapshot}
+\label{tab:qpu_reproducibility}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l l c l}
+\toprule
+Experimental Suite & IBM Job ID & PUB Multiplexing & Calibration \& SamplerV2 Settings \\
+\midrule
+Primary Depth-30 ($N=10$) & \QpuJobId{} & $8$-way & $N=1{,}000$ shots/PUB; optimization\_level=1 \\
+21-Gate Boundary QFT ($N=1$) & \QpuJobIdQft{} & $12$-way & Readout mit.\ OFF; Twirling OFF; DD OFF \\
+High-Budget $B=100\text{k}$ ($N=5$) & \QpuJobIdHb{} & $12$-way & Median \QpuTwoQGate{} error: \QpuMedianTwoQErrPct{} \\
+Register Scaling ($n \in \{4,5,6,8\}$) & \QpuJobIdScaling{} & Greedy $6$-way & Median readout error: \QpuMedianReadoutErrPct{} \\
+Interior QFT + $N=5$ Hold-Out & \QpuJobIdTargetedExt{} & $12$-way ($68$ PUBs, \QpuTargetedBatchOneSec{}\,s) & Median $T_1 = \QpuMedianTOneUs{}\,\mu\text{s}$; $T_2 = \QpuMedianTTwoUs{}\,\mu\text{s}$ \\
+Solo vs.\ 12-Way Mux (Seed 500) & \QpuJobIdSoloMux{} & Solo (\QpuSoloPubZeroQubits{}, $129$ PUBs) / $12$-way ($11$ PUBs, \QpuTargetedBatchTwoSec{}\,s) & Remaining quota after all runs: \QpuQuotaRemainingFinalSec{}\,s / \QpuQuotaLimitSec{}\,s \\
+\bottomrule
+\end{tabular}%
+\end{adjustbox}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.58\textwidth]{images/figure_H_qft.pdf}
+\caption{Exploratory Oracle mitigation on the 3-qubit, 21-gate decomposed QFT circuit (\mbox{$p_{\text{base}}=0.10$}, $1-F_e=\SimNoisePTenInfidFe{}$, 5 seeds mean $\pm$ SD; unmitigated error \ExpQftUnmit{}).}
+\label{fig:figure_H}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{images/figure_B.pdf}
+\caption{Exploratory Oracle capacity (Arm~E, 5 seeds mean $\pm$ SD) across noise parameters \mbox{$p_{\text{base}} \in \{0.001, 0.005, 0.01\}$} under depolarizing noise and \mbox{$p_{\text{base}} = 0.10$} ($1-F_e=\SimNoisePTenInfidFe{}$) under amplitude damping.}
+\label{fig:figure_B}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{images/figure_G_n_scaling.pdf}
+\caption{Exploratory Oracle register scaling across $n \in \{3, 4, 5\}$ qubits (5 seeds mean $\pm$ SD, default.mixed).}
+\label{fig:figure_G}
+\end{figure}
+
+\FloatBarrier
+
+\section*{Author Contributions}
+Ridam Sharma designed the study, implemented the simulation, hardware analysis, and statistical validation pipelines, performed the experiments, and drafted the manuscript. Abhishek Bajpai supervised the project, guided the methodology and interpretation of results, and reviewed and edited the manuscript.
+
+\section*{Funding}
+This research received no external funding.
+
+\section*{Competing Interests}
+The authors declare no competing interests.
+
+\section*{Data and Code Availability}
+The simulation pipeline, statistical audit scripts, cached raw \QpuBackend{} bitstring counts (covering all six runtime jobs listed in Table~\ref{tab:qpu_reproducibility}), summary CSVs, automated figure/macro generators, and test suite build on the open-source routines of P\'erez-Guijarro et al.~\cite{perezguijarro2026} and will be archived publicly on GitHub prior to final publication (exact repository URL and persistent DOI to be inserted upon release). Exact step-by-step regeneration instructions are provided in the accompanying README.md.
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}

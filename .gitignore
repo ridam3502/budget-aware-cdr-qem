@@ -1,0 +1,65 @@
+# ==============================================================================
+# Git Ignore Configuration - Budget-Aware CDR Evaluation
+# ==============================================================================
+
+# Byte-compiled / Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Secrets and local quantum credentials
+.env
+.env.*
+*.pem
+*.key
+qiskit-ibm.json
+*credentials*.json
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Scratch, temporary, and internal working directories
+scratch/
+tmp/
+*.tmp
+temp/
+*.log
+delete_files/
+docs/audits/
+docs/reports/
+docs/presentation/
+02_novel_contribution/results/phase3_statistical_benchmark/smoke_test_results.csv
+02_novel_contribution/results/phase3_statistical_benchmark/checkpoints_p2/
+02_novel_contribution/results/phase3_statistical_benchmark/round3_ckpts/
+
+# LaTeX auxiliary build files
+*.aux
+*.log
+*.nav
+*.snm
+*.toc
+*.out
+*.bbl
+*.blg
+*.vrb
+*.synctex.gz
+*.fls
+*.fdb_latexmk

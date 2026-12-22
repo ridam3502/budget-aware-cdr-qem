@@ -1,0 +1,30 @@
+﻿{
+    "status":  "RUNNING",
+    "cmd_pid":  27536,
+    "python_pid":  27760,
+    "all_python_pids":  [
+                            27760,
+                            22164
+                        ],
+    "launch_timestamp":  "2026-10-22T21:25:55.9267714+05:30",
+    "python_executable":  "C:\\Users\\ridam\\CDR_Project\\code_and_data_Extension-of-Clifford-Data-Regression\\venv\\Scripts\\python.exe",
+    "command":  "C:\\Users\\ridam\\CDR_Project\\code_and_data_Extension-of-Clifford-Data-Regression\\venv\\Scripts\\python.exe -u 02_novel_contribution/experiments/run_phase3_benchmark.py --workers 4 --n_circuits 30 --p_CNOT 0.075 --output_dir results/phase3_statistical_benchmark",
+    "working_directory":  "C:\\Users\\ridam\\CDR_Project\\code_and_data_Extension-of-Clifford-Data-Regression",
+    "worker_count":  4,
+    "execution_mode":  "multiprocessing_pool",
+    "n_circuits":  30,
+    "seeds_per_circuit":  30,
+    "budgets":  [
+                    10000,
+                    30000,
+                    100000,
+                    200000
+                ],
+    "log_file":  "C:\\Users\\ridam\\CDR_Project\\code_and_data_Extension-of-Clifford-Data-Regression\\results\\phase3_statistical_benchmark\\phase3_execution.log",
+    "checkpoint_directory":  "C:\\Users\\ridam\\CDR_Project\\code_and_data_Extension-of-Clifford-Data-Regression\\results\\phase3_statistical_benchmark\\checkpoints",
+    "launch_manifest_path":  "C:\\Users\\ridam\\CDR_Project\\code_and_data_Extension-of-Clifford-Data-Regression\\results\\phase3_statistical_benchmark\\launch_manifest.json",
+    "detached":  true,
+    "antigravity_independent":  true,
+    "network_required":  false,
+    "estimated_runtime_hours":  11.2
+}

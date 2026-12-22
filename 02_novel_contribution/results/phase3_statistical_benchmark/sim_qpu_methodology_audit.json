@@ -1,0 +1,188 @@
+{
+  "M2d_lambda_grids": {
+    "simulator_LAMBDA_GRID": [
+      1e-06,
+      1e-05,
+      0.0001,
+      0.001,
+      0.01,
+      0.1
+    ],
+    "simulator_count": 6,
+    "qpu_LAM_GRID": [
+      0.0001,
+      0.001,
+      0.01,
+      0.1
+    ],
+    "qpu_count": 4
+  },
+  "M5a_noise_infidelity": {
+    "channel_definition": "Two independent single-qubit DepolarizingChannel(p_PL) on CNOT control and target wires, with p_PL = 0.75 * p_base",
+    "regimes": [
+      {
+        "p_base_nominal": 0.1,
+        "p_PL": 0.075,
+        "F_entanglement": 0.8556250000000001,
+        "infidelity_1_minus_Fe": 0.14437499999999992,
+        "avg_gate_infidelity_r_avg": 0.11549999999999994
+      },
+      {
+        "p_base_nominal": 0.02,
+        "p_PL": 0.015,
+        "F_entanglement": 0.970225,
+        "infidelity_1_minus_Fe": 0.029774999999999996,
+        "avg_gate_infidelity_r_avg": 0.023819999999999997
+      }
+    ]
+  },
+  "m1_n6_condition_ratios": {
+    "max_kappa_floor_0": 5233.862973885456,
+    "max_kappa_floor_1e_2": 941.4071503628005,
+    "max_kappa_floor_1e_1": 151.8662994390119,
+    "ratio_floor_0_to_1e_2": 5.559616762915413,
+    "ratio_floor_0_to_1e_1": 34.46362355057797
+  },
+  "folding_schedule_comparison": {
+    "simulator_zne_cnot": "Partial round-robin single-CNOT folding (library_QEM.circuit_3_CNOT_individual: adds 2*(j-1) total CNOTs at level j)",
+    "simulator_ablation_global": "Global all-CNOT folding (library_QEM.circuit_3_CNOT: adds 2*(j-1)*N_CNOT CNOTs at level j)",
+    "qpu_zne_cnot": "Global all-CNOT folding (run_remaining_qpu_benchmarks.build_folded_circuit: folds EVERY CX gate 2*(j-1) times with barriers)",
+    "qpu_insertion_1d": "1 RX(pi/8) midpoint gate on wire 1 + global all-CNOT folding (2*(j-1)*N_CNOT added CXs)",
+    "simulator_insertion_basepaper": "(j-1) sequential RX(pi/8) gates inserted at floor(L/2) on wire 1 (no extra CNOT folding)",
+    "both_insertion_standalone": "1 combined RX((j-1)*pi/8) gate inserted at round(L/2) on wire 0, zero CNOT folding"
+  },
+  "M4b_mode3_shot_disparity": [
+    {
+      "budget": 10000,
+      "method": "geometric",
+      "mean_S": 9.0,
+      "mean_J": 1.0,
+      "folded_total_shots_Sp1_JN": 10000.0,
+      "plain_SN_total_shots_Sp1_N": 10000.0,
+      "plain_SJN_target_only_total_shots_SpJ_N": 10000.0,
+      "disparity_ratio_folded_vs_plain_SN": 1.0,
+      "disparity_ratio_folded_vs_plain_SJN": 1.0
+    },
+    {
+      "budget": 10000,
+      "method": "insertion_basepaper",
+      "mean_S": 9.0,
+      "mean_J": 1.0,
+      "folded_total_shots_Sp1_JN": 10000.0,
+      "plain_SN_total_shots_Sp1_N": 10000.0,
+      "plain_SJN_target_only_total_shots_SpJ_N": 10000.0,
+      "disparity_ratio_folded_vs_plain_SN": 1.0,
+      "disparity_ratio_folded_vs_plain_SJN": 1.0
+    },
+    {
+      "budget": 10000,
+      "method": "zne_cnot",
+      "mean_S": 9.0,
+      "mean_J": 1.0,
+      "folded_total_shots_Sp1_JN": 10000.0,
+      "plain_SN_total_shots_Sp1_N": 10000.0,
+      "plain_SJN_target_only_total_shots_SpJ_N": 10000.0,
+      "disparity_ratio_folded_vs_plain_SN": 1.0,
+      "disparity_ratio_folded_vs_plain_SJN": 1.0
+    },
+    {
+      "budget": 30000,
+      "method": "geometric",
+      "mean_S": 21.45,
+      "mean_J": 1.5033333333333334,
+      "folded_total_shots_Sp1_JN": 30000.0,
+      "plain_SN_total_shots_Sp1_N": 22450.0,
+      "plain_SJN_target_only_total_shots_SpJ_N": 22953.333333333332,
+      "disparity_ratio_folded_vs_plain_SN": 1.3363028953229399,
+      "disparity_ratio_folded_vs_plain_SJN": 1.30699970955562
+    },
+    {
+      "budget": 30000,
+      "method": "insertion_basepaper",
+      "mean_S": 19.666666666666668,
+      "mean_J": 1.6222222222222222,
+      "folded_total_shots_Sp1_JN": 30000.0,
+      "plain_SN_total_shots_Sp1_N": 20666.666666666668,
+      "plain_SJN_target_only_total_shots_SpJ_N": 21288.88888888889,
+      "disparity_ratio_folded_vs_plain_SN": 1.4516129032258063,
+      "disparity_ratio_folded_vs_plain_SJN": 1.4091858037578286
+    },
+    {
+      "budget": 30000,
+      "method": "zne_cnot",
+      "mean_S": 19.716666666666665,
+      "mean_J": 1.6188888888888888,
+      "folded_total_shots_Sp1_JN": 30000.0,
+      "plain_SN_total_shots_Sp1_N": 20716.666666666664,
+      "plain_SJN_target_only_total_shots_SpJ_N": 21335.555555555555,
+      "disparity_ratio_folded_vs_plain_SN": 1.4481094127111829,
+      "disparity_ratio_folded_vs_plain_SJN": 1.4061035308821999
+    },
+    {
+      "budget": 100000,
+      "method": "geometric",
+      "mean_S": 27.448888888888888,
+      "mean_J": 4.38,
+      "folded_total_shots_Sp1_JN": 98581.11111111111,
+      "plain_SN_total_shots_Sp1_N": 28448.888888888887,
+      "plain_SJN_target_only_total_shots_SpJ_N": 31828.888888888887,
+      "disparity_ratio_folded_vs_plain_SN": 3.4652007498828308,
+      "disparity_ratio_folded_vs_plain_SJN": 3.0972212525308946
+    },
+    {
+      "budget": 100000,
+      "method": "insertion_basepaper",
+      "mean_S": 24.54111111111111,
+      "mean_J": 4.527777777777778,
+      "folded_total_shots_Sp1_JN": 98504.44444444444,
+      "plain_SN_total_shots_Sp1_N": 25541.11111111111,
+      "plain_SJN_target_only_total_shots_SpJ_N": 29068.88888888889,
+      "disparity_ratio_folded_vs_plain_SN": 3.856701613955714,
+      "disparity_ratio_folded_vs_plain_SJN": 3.3886553015824474
+    },
+    {
+      "budget": 100000,
+      "method": "zne_cnot",
+      "mean_S": 24.325555555555557,
+      "mean_J": 4.558888888888889,
+      "folded_total_shots_Sp1_JN": 98574.44444444444,
+      "plain_SN_total_shots_Sp1_N": 25325.55555555556,
+      "plain_SJN_target_only_total_shots_SpJ_N": 28884.44444444445,
+      "disparity_ratio_folded_vs_plain_SN": 3.892291493002237,
+      "disparity_ratio_folded_vs_plain_SJN": 3.4127173411294036
+    },
+    {
+      "budget": 200000,
+      "method": "geometric",
+      "mean_S": 52.565555555555555,
+      "mean_J": 4.786666666666667,
+      "folded_total_shots_Sp1_JN": 198544.44444444444,
+      "plain_SN_total_shots_Sp1_N": 53565.555555555555,
+      "plain_SJN_target_only_total_shots_SpJ_N": 57352.222222222226,
+      "disparity_ratio_folded_vs_plain_SN": 3.70656931278392,
+      "disparity_ratio_folded_vs_plain_SJN": 3.461843966135188
+    },
+    {
+      "budget": 200000,
+      "method": "insertion_basepaper",
+      "mean_S": 43.68,
+      "mean_J": 5.167777777777777,
+      "folded_total_shots_Sp1_JN": 198288.88888888888,
+      "plain_SN_total_shots_Sp1_N": 44680.0,
+      "plain_SJN_target_only_total_shots_SpJ_N": 48847.77777777778,
+      "disparity_ratio_folded_vs_plain_SN": 4.4379787128220425,
+      "disparity_ratio_folded_vs_plain_SJN": 4.0593226121966195
+    },
+    {
+      "budget": 200000,
+      "method": "zne_cnot",
+      "mean_S": 44.66888888888889,
+      "mean_J": 5.085555555555556,
+      "folded_total_shots_Sp1_JN": 198422.22222222222,
+      "plain_SN_total_shots_Sp1_N": 45668.88888888889,
+      "plain_SJN_target_only_total_shots_SpJ_N": 49754.444444444445,
+      "disparity_ratio_folded_vs_plain_SN": 4.344800739623376,
+      "disparity_ratio_folded_vs_plain_SJN": 3.988030103396681
+    }
+  ]
+}

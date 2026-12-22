@@ -1,0 +1,37 @@
+cff-version: 1.2.0
+message: "If you use this research codebase, cached hardware dataset, or analysis scripts, please cite this repository alongside the upstream base paper below."
+title: "Budget-Aware Evaluation and Characterization of Clifford Data Regression Feature Maps for Quantum Error Mitigation"
+type: software
+authors:
+  - family-names: "Sharma"
+    given-names: "Ridam"
+    affiliation: "Department of Computer Science and Engineering, Rajkiya Engineering College, Kannauj, Uttar Pradesh 209732, India"
+  - family-names: "Bajpai"
+    given-names: "Abhishek"
+    affiliation: "Department of Computer Science and Engineering, Rajkiya Engineering College, Kannauj, Uttar Pradesh 209732, India"
+repository-code: "https://github.com/ridam3502/budget-aware-cdr-qem"
+license: "GPL-3.0"
+version: "1.0.0"
+date-released: "2026-12-23"
+keywords:
+  - quantum error mitigation
+  - clifford data regression
+  - zero-noise extrapolation
+  - shot budget
+  - superconducting qubits
+  - benchmarking
+references:
+  - type: article
+    authors:
+      - family-names: "Pérez-Guijarro"
+        given-names: "Jordi"
+      - family-names: "Pagès-Zamora"
+        given-names: "Alba"
+      - family-names: "Fonollosa"
+        given-names: "Javier R."
+    title: "Extension of Clifford Data Regression Methods for Quantum Error Mitigation"
+    journal: "IEEE Transactions on Quantum Engineering"
+    volume: 7
+    pages: "1--22"
+    year: 2026
+    doi: "10.1109/TQE.2026.3677541"

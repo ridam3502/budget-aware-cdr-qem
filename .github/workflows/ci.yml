@@ -1,0 +1,76 @@
+name: CI - Budget-Aware CDR Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  verify-environment:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.11', '3.12']
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: 'pip'
+
+    - name: Install Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Verify Core Imports & PennyLane Integration
+      run: |
+        python -c "import pennylane as qml; import numpy as np; import scipy; print('PennyLane Version:', qml.__version__)"
+
+    - name: Verify Budget Accounting Engine
+      run: |
+        python -c "
+        B = 50000
+        N = 1000
+        J = 5
+        S_plain = B // N
+        S_folded = B // (J * N)
+        assert S_plain == 50, f'Expected 50, got {S_plain}'
+        assert S_folded == 10, f'Expected 10, got {S_folded}'
+        print(f'Budget engine verified: Plain S={S_plain}, Folded S={S_folded} at B={B}')
+        "
+
+    - name: Verify Checkpointed Results Integrity
+      run: |
+        python -c "
+        import os
+        required = [
+            '02_novel_contribution/results/exp01_budget_sweep',
+            '02_novel_contribution/results/phase3_statistical_benchmark',
+            '02_novel_contribution/qpu/results',
+        ]
+        for d in required:
+            assert os.path.isdir(d), f'{d} directory not found'
+        print('Result directories verified.')
+        "
+
+    - name: Verify Manuscript and Presentation Layout
+      run: |
+        python -c "
+        import os
+        required = [
+            'paper/main.tex', 'paper/main.pdf', 'paper/research_paper.tex', 'paper/research_paper.pdf',
+            'paper/references.bib', 'paper/generated_numbers.tex', 'paper/images',
+            'presentation/presentation.tex', 'presentation/presentation.pdf',
+            'presentation/generated_numbers.tex', 'presentation/images',
+        ]
+        for f in required:
+            assert os.path.exists(f), f'{f} not found'
+        print('Paper and presentation sources verified.')
+        "

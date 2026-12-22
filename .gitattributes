@@ -1,0 +1,7 @@
+# Treat datasets and rendered artifacts as binary to avoid spurious diffs/merges
+*.spydata binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.JPG binary
+*.npy binary

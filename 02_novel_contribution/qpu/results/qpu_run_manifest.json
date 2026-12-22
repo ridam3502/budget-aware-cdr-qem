@@ -1,0 +1,119 @@
+{
+  "generated_utc": "2026-12-08T06:17:32+00:00",
+  "backend": "ibm_marrakesh",
+  "processor_family": "Heron r2",
+  "num_qubits": 156,
+  "open_plan_usage": {
+    "instance": "QEM",
+    "plan": "open",
+    "usage_consumed_seconds": 369,
+    "usage_limit_seconds": 600,
+    "remaining_seconds": 231.0,
+    "usage_consumed_ru": 5.02179,
+    "usage_limit_ru": 10.0,
+    "remaining_ru": 4.97821
+  },
+  "jobs": [
+    {
+      "job_id": "dbt835fasvbs73b9e0dg",
+      "batch": "confirmatory_depth30_10circuits",
+      "backend": "ibm_marrakesh",
+      "composite_pubs": 200,
+      "total_subcircuits": 1595,
+      "multiplex_ways": 8,
+      "shots_per_pub": 1000,
+      "status": "DONE",
+      "raw_cache": "results/qpu_raw_dbt835fasvbs73b9e0dg.json",
+      "output_csvs": [
+        "results/qpu_mode1_confirmatory_full.csv",
+        "results/qpu_mode2_confirmatory_full.csv",
+        "results/qpu_hypothesis_tests_holm_full.csv",
+        "results/qpu_validation_tax.csv"
+      ],
+      "notes": "10 depth-30 3-qubit circuits x 30 bootstrap resamples (B in {10k, 20k, 30k}); legacy buggy QFT rows from this job quarantined in results/quarantined_buggy_qft/."
+    },
+    {
+      "job_id": "dcbpubko36ts73d65lsg",
+      "batch": "qft_corrected_21gate",
+      "backend": "ibm_marrakesh",
+      "composite_pubs": 14,
+      "total_subcircuits": 161,
+      "multiplex_ways": 12,
+      "shots_per_pub": 1000,
+      "qpu_seconds_delta": 6,
+      "status": "DONE",
+      "raw_cache": "results/qpu_raw_qft_dcbpubko36ts73d65lsg.json",
+      "output_csvs": [
+        "results/qpu_qft_benchmark_verified.csv"
+      ],
+      "notes": "Verified U = F_3 H^{\\otimes 3} (21 gates, exact ideal <ZZZ> = +1.0)."
+    },
+    {
+      "job_id": "dcbpv9saia7s73etdf20",
+      "batch": "scaling_n4_to_n8",
+      "backend": "ibm_marrakesh",
+      "composite_pubs": 215,
+      "total_subcircuits": 1288,
+      "multiplex_ways": 6,
+      "shots_per_pub": 1000,
+      "qpu_seconds_delta": 61,
+      "status": "DONE",
+      "raw_cache": "results/qpu_raw_scaling_dcbpv9saia7s73etdf20.json",
+      "output_csvs": [
+        "results/qpu_scaling_n4_to_8.csv"
+      ],
+      "notes": "2 non-trivial circuits per register width n in {4, 5, 6, 8} (observable Z0Z1, B in {10k, 30k}, 30 resampled seeds)."
+    },
+    {
+      "job_id": "dcbq0lkaia7s73etdgv0",
+      "batch": "high_budget_100k",
+      "backend": "ibm_marrakesh",
+      "composite_pubs": 213,
+      "total_subcircuits": 2555,
+      "multiplex_ways": 12,
+      "shots_per_pub": 1000,
+      "qpu_seconds_delta": 61,
+      "status": "DONE",
+      "raw_cache": "results/qpu_raw_high_budget_dcbq0lkaia7s73etdgv0.json",
+      "output_csvs": [
+        "results/qpu_high_budget_100k.csv"
+      ],
+      "notes": "5 depth-30 3-qubit circuits (seeds 510..514) at B = 100,000 shots across Mode I and Mode II (30 resampled seeds)."
+    },
+    {
+      "job_id": "dcdakp2hqbjc73adnj50",
+      "batch": "qft_interior_and_depth30_ext",
+      "backend": "ibm_marrakesh",
+      "composite_pubs": 68,
+      "total_subcircuits": 806,
+      "multiplex_ways": 12,
+      "shots_per_pub": 1000,
+      "qpu_seconds_delta": 21.0,
+      "status": "DONE",
+      "raw_cache": "results/qpu_raw_qft_interior_and_ext_dcdakp2hqbjc73adnj50.json",
+      "output_csvs": [
+        "results/qpu_qft_interior_verified.csv",
+        "results/qpu_confirmatory_n15_summary.csv",
+        "results/qpu_confirmatory_n15_holm.csv"
+      ],
+      "notes": "Interior QFT+RY(0.95) (ideal <ZZZ>=0.5817) + 5 new depth-30 circuits (seeds 600..604) expanding confirmatory N=10 -> N=15."
+    },
+    {
+      "job_id": "dcdals4o4aoc73fhb58g",
+      "batch": "solo_vs_mux12_seed500",
+      "backend": "ibm_marrakesh",
+      "composite_pubs": 140,
+      "total_subcircuits": 258,
+      "multiplex_ways": "1 (solo) vs 12 (mux)",
+      "shots_per_pub": 1000,
+      "qpu_seconds_delta": 40.0,
+      "status": "DONE",
+      "raw_cache": "results/qpu_raw_solo_vs_mux_dcdals4o4aoc73fhb58g.json",
+      "output_csvs": [
+        "results/qpu_solo_vs_mux.csv",
+        "results/qpu_targeted_audit_diagnostics.json"
+      ],
+      "notes": "Depth-30 seed=500 executed solo (129 PUBs) vs 12-way mux (11 PUBs) with logged ISA physical qubit placements."
+    }
+  ]
+}
