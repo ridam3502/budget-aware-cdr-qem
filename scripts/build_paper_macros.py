@@ -1067,6 +1067,51 @@ def load_round2b_macros(macros: Dict[str, str]):
             emit(macros, f"{pref}PHolmMThree", fmt_p(float(row["p_Holm_RMSE_m3"])))
             emit(macros, f"{pref}PHolmNonDup", fmt_p(float(row["p_Holm_RMSE_nondup"])))
 
+    # 6. Review Round 4 M2: Heron-Calibrated Mode II Matched Plain Parity
+    hm2_p = os.path.join(SIM_P3_DIR, "sim_heron_mode2_parity.csv")
+    if os.path.exists(hm2_p):
+        hm2 = pd.read_csv(hm2_p)
+        ro_map = {"readout_free": "RoFree", "readout_noisy": "RoNoisy"}
+        for _, row in hm2.iterrows():
+            rw = ro_map.get(row["readout_mode"])
+            bw = BUDGET_WORDS.get(int(row["budget"]))
+            aw = ARM_WORDS.get(row["arm"])
+            fw = METHOD_WORDS.get(row["method"])
+            if not (rw and bw and aw and fw):
+                continue
+            pref = f"HeronMII{rw}{aw}{bw}{fw}"
+            emit(macros, f"{pref}MeanJ", f"{float(row['mean_J_matched']):.2f}")
+            emit(macros, f"{pref}FoldRMSE", f"{float(row['folded_rmse']):.4f}")
+            emit(macros, f"{pref}MatchRMSE", f"{float(row['matched_plain_rmse']):.4f}")
+            emit(macros, f"{pref}Delta", fmt_signed(float(row["delta_vs_matched_plain"]), 4))
+            emit(macros, f"{pref}PRaw", fmt_p(float(row["p_raw_vs_matched_plain"])))
+            if not pd.isna(row["p_holm_m6"]):
+                emit(macros, f"{pref}PHolmMSix", fmt_p(float(row["p_holm_m6"])))
+            if not pd.isna(row["p_holm_m12"]):
+                emit(macros, f"{pref}PHolmMTwelve", fmt_p(float(row["p_holm_m12"])))
+
+    # 7. Review Round 4 M3: Combined Partial ZNE-CNOT + Midpoint R_X(pi/8) Insertion
+    comb_p = os.path.join(SIM_EXP_DIR, "sim_combined_insertion_zne_ablation.csv")
+    if os.path.exists(comb_p):
+        cdf = pd.read_csv(comb_p)
+        cm_map = {"plain_ref": "PlainRef", "zne_cnot_partial": "ZnePart", "combined_ins_zne": "Comb"}
+        for _, row in cdf.iterrows():
+            mw = MODE_WORDS.get(row["mode"])
+            aw = ARM_WORDS.get(row["arm"])
+            bw = BUDGET_WORDS.get(int(row["budget"]))
+            fw = cm_map.get(row["method"])
+            if not (mw and aw and bw and fw):
+                continue
+            pref = f"CombAbl{mw}{aw}{bw}{fw}"
+            r, lo, hi = float(row["rmse"]), float(row["rmse_ci_lo"]), float(row["rmse_ci_hi"])
+            emit(macros, f"{pref}RMSE", f"{r:.4f}")
+            emit(macros, f"{pref}CI", f"{r:.4f} [{lo:.4f}, {hi:.4f}]")
+            emit(macros, f"{pref}DeltaPlain", fmt_signed(float(row["delta_vs_plain"]), 4))
+            emit(macros, f"{pref}PRawPlain", fmt_p(float(row["p_raw_vs_plain"])))
+            emit(macros, f"{pref}PRawZne", fmt_p(float(row["p_raw_vs_zne_partial"])))
+            if not pd.isna(row["p_holm_vs_plain_m3"]):
+                emit(macros, f"{pref}PHolmPlain", fmt_p(float(row["p_holm_vs_plain_m3"])))
+
 
 def main():
     macros: Dict[str, str] = {}
@@ -1089,6 +1134,8 @@ def main():
 
     payload = "\n".join(lines) + "\n"
     for out_path in (OUT_TEX, OUT_TEX_PRES):
+        if out_path == OUT_TEX_PRES and not os.path.isdir(os.path.dirname(out_path)):
+            continue
         with open(out_path, "w") as f:
             f.write(payload)
         print(f"[WROTE] {out_path} ({len(macros)} macros)")

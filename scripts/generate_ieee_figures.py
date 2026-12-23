@@ -362,7 +362,7 @@ def generate_plain_arms_and_m3_extension_figures():
         format_budget_ticks(ax_p02, ticks)
         ax_p02.set_ylabel("Target RMSE")
         ax_p02.set_xlabel(r"Budget $B$")
-        ax_p02.set_title(r"(a) Low Noise ($p_{\mathrm{base}}=0.02, 1-F_e=0.030, n=3$)", fontsize=8.1)
+        ax_p02.set_title(r"(a) Intermediate Noise ($p_{\mathrm{base}}=0.02, 1-F_e=0.030, n=3$)", fontsize=7.9)
         ax_p02.grid(True, which="both", linestyle="--", alpha=0.3)
         ax_p02.legend(loc="upper right", fontsize=5.8, framealpha=0.92)
 
@@ -414,6 +414,7 @@ def generate_plain_arms_and_m3_extension_figures():
         ax_m3.set_xlabel(r"Budget $B$ ($N=1000$, Fixed $J=2$)")
         ax_m3.set_ylabel("RMSE (Obs Points vs Fit)")
         ax_m3.set_title(r"(d) Eq. (9) Fit & $B^*$ ($S_{\mathrm{pool}}=400$ Suite)", fontsize=8.1)
+        ax_m3.set_ylim(0.080, 0.222)
         ax_m3.grid(True, which="both", linestyle="--", alpha=0.3)
         ax_m3.legend(loc="upper right", fontsize=5.2, framealpha=0.92)
         cx_p = os.path.join(RESULTS_SIM, "phase3_statistical_benchmark", "sim_crossover_extensions.json")
@@ -601,7 +602,7 @@ def _plot_qpu_hb_panel(ax_hb, df_hb, title):
 
     ax_hb.set_xticks(x_pos)
     ax_hb.set_xticklabels(short_names)
-    ax_hb.set_ylim(0.0, 0.255)
+    ax_hb.set_ylim(0.0, 0.295)
     ax_hb.set_title(title, fontsize=8.2)
     ax_hb.set_xlabel("Feature Map")
     ax_hb.set_ylabel("Hardware RMSE (95% CI)")

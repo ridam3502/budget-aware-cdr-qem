@@ -43,6 +43,7 @@ tmp/
 temp/
 *.log
 delete_files/
+latex_submission_package/
 docs/audits/
 docs/reports/
 docs/presentation/
